@@ -1,0 +1,15 @@
+<% html_title t("vendor_management.po_ai.title") %>
+
+<%=
+  render(Primer::OpenProject::PageHeader.new) do |header|
+    header.with_title { t("vendor_management.po_ai.title") }
+    header.with_breadcrumbs(
+      [
+        { href: projects_vendor_management_purchase_orders_path(@project), text: t("vendor_management.purchase_orders.title") },
+        t("vendor_management.po_ai.title")
+      ]
+    )
+  end
+%>
+
+<%= render "po_intakes/upload", url: projects_vendor_management_po_intakes_path(@project), cancel_url: projects_vendor_management_purchase_orders_path(@project), projects: nil %>

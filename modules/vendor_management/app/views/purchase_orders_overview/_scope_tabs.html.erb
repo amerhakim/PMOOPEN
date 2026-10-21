@@ -1,0 +1,23 @@
+<style>
+  .po-tabs { display: inline-flex; gap: 4px; padding: 4px; margin: 4px 0 12px; border-radius: 10px; background: var(--bgColor-muted, #f6f8fa); border: 1px solid var(--borderColor-default, #d0d7de); }
+  .po-tab { display: inline-flex; align-items: center; gap: 8px; padding: 7px 16px; border-radius: 7px; font-weight: 600; font-size: 14px; text-decoration: none; color: var(--fgColor-muted, #59636e); }
+  .po-tab:hover { color: var(--fgColor-default, #1f2328); background: rgba(0,0,0,.04); }
+  .po-tab[aria-current="page"] { background: #1a67a3; color: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.18); }
+  .po-tab-n { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 99px; background: rgba(0,0,0,.08); }
+  .po-tab[aria-current="page"] .po-tab-n { background: rgba(255,255,255,.24); }
+</style>
+<nav class="po-tabs" aria-label="<%= t("vendor_management.purchase_orders_overview.tabs_label") %>">
+  <%= link_to vendor_management_purchase_orders_overview_path, class: "po-tab", "aria-current": (mine ? nil : "page") do %>
+    <%= t("vendor_management.purchase_orders_overview.tab_all") %> <span class="po-tab-n"><%= counts[:all] %></span>
+  <% end %>
+  <%= link_to vendor_management_my_purchase_orders_overview_path, class: "po-tab", "aria-current": (mine ? "page" : nil) do %>
+    <%= t("vendor_management.purchase_orders_overview.tab_mine") %> <span class="po-tab-n"><%= counts[:mine] %></span>
+  <% end %>
+</nav>
+<% if mine && counts[:mine].zero? %>
+  <p class="po-cards-note"><%= t("vendor_management.purchase_orders_overview.none_managed") %></p>
+<% elsif !mine %>
+  <p class="po-cards-note" style="margin-top:-4px;"><%= t("vendor_management.purchase_orders_overview.tab_all_hint") %></p>
+<% else %>
+  <p class="po-cards-note" style="margin-top:-4px;"><%= t("vendor_management.purchase_orders_overview.tab_mine_hint") %></p>
+<% end %>

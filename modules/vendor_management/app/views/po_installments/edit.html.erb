@@ -1,0 +1,18 @@
+<% po = @installment.purchase_order %>
+<% html_title t("vendor_management.po_schedule.edit_title") %>
+<%= render(Primer::OpenProject::PageHeader.new) do |header|
+      header.with_title { t("vendor_management.po_schedule.edit_title") }
+      header.with_breadcrumbs([{ href: projects_edit_vendor_management_purchase_order_path(@project, po), text: po.po_number }, t("vendor_management.po_schedule.heading")])
+    end %>
+<% if @installment.errors.any? %><div class="flash error"><%= @installment.errors.full_messages.to_sentence %></div><% end %>
+<%= form_with model: @installment, url: projects_vendor_management_po_installment_path(@project, @installment), method: :patch, scope: "po_installment", local: true, data: { turbo: false } do |f| %>
+  <div class="form--field"><label class="form--label" for="po_installment_description"><%= t("vendor_management.po_ai.col_description") %></label><div class="form--field-container"><%= f.text_field :description, required: true, size: 60 %></div></div>
+  <div class="form--field"><label class="form--label" for="po_installment_percent">%</label><div class="form--field-container"><%= f.text_field :percent %></div></div>
+  <div class="form--field"><label class="form--label" for="po_installment_amount"><%= t("vendor_management.po_ai.col_amount") %> (<%= po.currency %>)</label><div class="form--field-container"><%= f.text_field :amount %></div></div>
+  <div class="form--field"><label class="form--label" for="po_installment_due_on"><%= t("vendor_management.po_ai.col_due_on") %></label><div class="form--field-container"><%= f.date_field :due_on %></div></div>
+  <p class="form--field-instructions"><%= t("vendor_management.po_schedule.hint", total: "#{number_to_currency(po.total_value, unit: '', format: '%n')} #{po.currency}") %></p>
+  <div class="form--actions">
+    <%= f.submit t("vendor_management.po_schedule.save"), class: "button -highlight" %>
+    <%= link_to t("vendor_management.po_ai.cancel"), projects_edit_vendor_management_purchase_order_path(@project, po, anchor: "po-schedule"), class: "button" %>
+  </div>
+<% end %>

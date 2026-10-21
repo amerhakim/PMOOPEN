@@ -1,0 +1,21 @@
+---
+en:
+  label_ms_project_import: "MS Project import"
+  project_module_ms_project_import: "MS Project import"
+  permission_import_ms_project: "Import MS Project files"
+
+  ms_project_import:
+    new:
+      description: "Upload an MS Project file (.mpp, .mpx or MSPDI .xml). Its task hierarchy, dates and dependencies will be created as work packages in this project. If a file with the same name was imported into this project before, only what changed since then is applied: new tasks are added, changed % complete, dates, names and dependencies are updated, and tasks that were removed from the file are removed."
+      file_label: "MS Project file"
+      submit: "Upload and import"
+    show:
+      in_progress: "Importing your file, this page will refresh automatically..."
+      view_work_packages: "View work packages"
+      try_again: "Try again"
+    success: "Import finished: %{tasks} work packages and %{relations} dependencies created."
+    sync_success: "Updated from the new version of the file: %{added} tasks added, %{updated} updated, %{removed} removed; dependencies: %{relations_added} added, %{relations_removed} removed."
+    sync_kept: "Kept because something depends on them (%{count}): %{names}."
+    errors:
+      no_file_selected: "Please select a file to upload."
+      generic: "The import failed."

@@ -1,0 +1,77 @@
+<% po = @purchase_order %>
+<% money = ->(amount) { number_to_currency(amount, unit: "", format: "%n") } %>
+<% proofs = VendorManagement::PoInvoiceFile.without_data.where(purchase_order: po).where.not(po_payment_id: nil).group_by(&:po_payment_id) %>
+<% invoices = po.po_invoices.order(:invoice_no).to_a %>
+<% accept = ".pdf,.png,.jpg,.jpeg,.gif,.webp,.tif,.tiff,application/pdf,image/*" %>
+
+<h2 class="po-h" id="po-payments"><%= t("vendor_management.po_payments.title") %>
+  <span class="po-h-meta"><%= t("vendor_management.po_payments.meta", paid: "#{money.call(po.total_paid)} #{po.currency}", count: po.po_payments.size) %></span></h2>
+<div class="po-panel">
+  <% if po.total_paid.to_f > po.total_value.to_f + 0.005 && po.total_value.to_f.positive? %>
+    <div class="po-note" style="color: var(--po-bad); font-weight: 600;"><%= t("vendor_management.po_payments.overpaid", amount: "#{money.call(po.total_paid - po.total_value)} #{po.currency}") %></div>
+  <% end %>
+  <div class="po-scroll">
+    <table class="po-table">
+      <thead>
+        <tr>
+          <th><%= t("vendor_management.payments.date") %></th>
+          <th><%= t("vendor_management.po_invoices.col_no") %></th>
+          <th class="r"><%= t("vendor_management.payments.amount") %></th>
+          <th><%= t("vendor_management.payments.description") %></th>
+          <th><%= t("vendor_management.po_payments.col_proof") %></th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% po.po_payments.each do |payment| %>
+          <tr>
+            <td class="nw"><%= payment.paid_on&.strftime("%d-%b-%Y") %></td>
+            <td><%= payment.invoice_no %></td>
+            <td class="r"><%= money.call(payment.amount) %></td>
+            <td><%= payment.description %><% if payment.note.present? %><br><span class="po-part"><%= payment.note %></span><% end %></td>
+            <td><% Array(proofs[payment.id]).each do |file| %><%= link_to file.filename.truncate(22), projects_vendor_management_po_invoice_file_download_path(@project, file), class: "po-chip", title: file.filename %> <% end %></td>
+            <td>
+              <% if can_edit? %>
+                <div class="po-cell">
+                  <div class="po-rowact">
+                    <%= link_to render("purchase_orders/icon", name: :edit), projects_edit_vendor_management_po_payment_path(@project, payment), title: t(:button_edit), "aria-label": t(:button_edit) %>
+                    <button type="button" class="po-ib danger" data-po-confirm-open title="<%= t(:button_delete) %>" aria-label="<%= t(:button_delete) %>"><%= render("purchase_orders/icon", name: :delete) %></button>
+                  </div>
+                  <div class="po-confirm" role="alert">
+                    <%= t("vendor_management.po_page.delete_payment_q") %>
+                    <%= button_to t(:button_delete), projects_vendor_management_po_payment_destroy_path(@project, payment), method: :delete, class: "go", form: { data: { turbo: false } } %>
+                    <button type="button" data-po-confirm-cancel><%= t("vendor_management.po_page.keep") %></button>
+                  </div>
+                </div>
+              <% end %>
+            </td>
+          </tr>
+        <% end %>
+        <% if po.po_payments.empty? %>
+          <tr><td colspan="6" class="po-empty"><%= t("vendor_management.payments.no_payments") %></td></tr>
+        <% else %>
+          <tr class="sum"><td colspan="2"><%= t("vendor_management.purchase_orders.total_paid") %></td><td class="r"><%= money.call(po.total_paid) %></td><td colspan="3"></td></tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+
+  <% if can_edit? %>
+    <details id="po-record-payment" class="po-add">
+      <summary><%= t("vendor_management.po_page.record_payment") %></summary>
+      <%= form_with url: projects_vendor_management_po_payments_path(@project, po), method: :post, scope: "po_payment", multipart: true, local: true, data: { turbo: false } do |f| %>
+        <div class="po-grid">
+          <div><label class="form--label" for="po_payment_paid_on"><%= t("vendor_management.payments.date") %></label><br><%= f.date_field :paid_on %></div>
+          <div><label class="form--label" for="po_payment_po_invoice_id"><%= t("vendor_management.po_payments.invoice") %></label><br>
+            <%= f.select :po_invoice_id, [[t("vendor_management.po_payments.no_invoice"), ""]] + invoices.map { |i| [i.invoice_no, i.id] } %></div>
+          <div><label class="form--label" for="po_payment_amount"><%= t("vendor_management.payments.amount") %> (<%= po.currency %>)</label><br><%= f.number_field :amount, step: "0.01" %></div>
+          <div><label class="form--label" for="po_payment_description"><%= t("vendor_management.payments.description") %></label><br><%= f.text_field :description %></div>
+          <div><label class="form--label" for="po_payment_note"><%= t("vendor_management.payments.note") %></label><br><%= f.text_field :note %></div>
+          <div><label class="form--label" for="po_payment_invoice_file"><%= t("vendor_management.po_payments.proof") %></label><br><%= f.file_field :invoice_file, accept: accept %></div>
+          <div><%= render(Primer::Beta::Button.new(type: :submit, scheme: :primary)) { t("vendor_management.payments.add") } %></div>
+        </div>
+        <p class="po-note" style="padding-top:0;"><%= t("vendor_management.po_payments.hint") %></p>
+      <% end %>
+    </details>
+  <% end %>
+</div>

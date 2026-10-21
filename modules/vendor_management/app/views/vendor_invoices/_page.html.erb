@@ -1,0 +1,302 @@
+<%# locals: global, overview, can_edit (project page: user may edit), editable_ids (global page: project ids the user may edit), purchase_orders, filter_purchase_orders, projects, project (nil on the company-wide page) %>
+<% invoices = overview.invoices %>
+<% editable = ->(inv) { global ? Array(local_assigns[:editable_ids]).include?(inv.purchase_order.project_id) : can_edit } %>
+<% return_to = global ? "global" : "invoices" %>
+<% qar = ->(amount) { number_to_currency(amount.to_f, unit: "", format: "%n") } %>
+<% accept = ".pdf,.png,.jpg,.jpeg,.gif,.webp,.tif,.tiff,application/pdf,image/*" %>
+<% icon = {
+     file: '<path d="M4 1.5h5l3 3V14.5H4z"/><path d="M9 1.5v3h3"/>',
+     money: '<circle cx="8" cy="8" r="6.5"/><path d="M8 4.6v6.8"/><path d="M9.8 6.2C9.4 5.6 8.8 5.4 8 5.4c-1 0-1.8.5-1.8 1.3 0 1.9 3.8.9 3.8 2.8 0 .8-.8 1.4-2 1.4-.9 0-1.6-.3-2-.9"/>',
+     ok: '<circle cx="8" cy="8" r="6.5"/><path d="M5 8.2l2 2 4-4.4"/>',
+     wait: '<circle cx="8" cy="8" r="6.5"/><path d="M8 4.6V8l2.4 1.6"/>',
+     alert: '<path d="M8 1.8l6.3 11.7H1.7z"/><path d="M8 6.2v3.4"/><path d="M8 11.6v.4"/>',
+     clip: '<path d="M10.5 4.5L5.6 9.4a1.6 1.6 0 0 0 2.3 2.3l5-5a3 3 0 0 0-4.2-4.3L3.6 7.4a4.4 4.4 0 0 0 6.2 6.2"/>'
+   } %>
+<% svg = ->(name) { content_tag(:svg, icon.fetch(name).html_safe, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true") } %>
+
+<%= render "purchase_orders/po_page_styles" %>
+<%= render "purchase_orders_overview/card_styles" %>
+
+<div class="po-page" data-vm-live="vi">
+  <p class="po-sub"><%= t(global ? "vendor_management.vendor_invoices.page_intro_global" : "vendor_management.vendor_invoices.page_intro") %></p>
+
+  <div class="po-cards six" style="margin-top: 14px;">
+    <div class="po-card blue">
+      <div class="po-card-k"><%= svg.call(:file) %><%= t("vendor_management.vendor_invoices.reg_card_count") %></div>
+      <div class="po-card-v"><%= overview.invoice_count %></div>
+      <div class="po-card-s"><%= t("vendor_management.vendor_invoices.reg_card_count_sub", count: overview.po_count) %></div>
+    </div>
+    <div class="po-card indigo">
+      <div class="po-card-k"><%= svg.call(:money) %><%= t("vendor_management.vendor_invoices.reg_card_amount") %></div>
+      <div class="po-card-v"><%= qar.call(overview.amount_qar) %></div>
+      <div class="po-card-s"><%= overview.without_amount.positive? ? t("vendor_management.vendor_invoices.reg_card_amount_sub", count: overview.without_amount) : t("vendor_management.vendor_invoices.reg_card_amount_ok") %></div>
+    </div>
+    <div class="po-card green">
+      <div class="po-card-k"><%= svg.call(:ok) %><%= t("vendor_management.vendor_invoices.reg_card_paid") %></div>
+      <div class="po-card-v"><%= qar.call(overview.paid_qar) %></div>
+      <div class="po-card-s"><%= t("vendor_management.vendor_invoices.reg_card_paid_sub") %></div>
+    </div>
+    <div class="po-card amber">
+      <div class="po-card-k"><%= svg.call(:wait) %><%= t("vendor_management.vendor_invoices.reg_card_balance") %></div>
+      <div class="po-card-v"><%= qar.call(overview.balance_qar) %></div>
+      <div class="po-card-s"><%= t("vendor_management.vendor_invoices.reg_card_balance_sub") %></div>
+    </div>
+    <div class="po-card <%= overview.overdue_count.positive? ? "red" : "teal" %>">
+      <div class="po-card-k"><%= svg.call(:alert) %><%= t("vendor_management.vendor_invoices.reg_card_overdue") %></div>
+      <div class="po-card-v"><%= overview.overdue_count %></div>
+      <div class="po-card-s"><%= overview.overdue_count.positive? ? t("vendor_management.vendor_invoices.reg_card_overdue_sub", amount: qar.call(overview.overdue_qar)) : t("vendor_management.vendor_invoices.reg_card_overdue_ok") %></div>
+    </div>
+    <div class="po-card <%= overview.without_file.positive? ? "orange" : "grey" %>">
+      <div class="po-card-k"><%= svg.call(:clip) %><%= t("vendor_management.vendor_invoices.reg_card_nofile") %></div>
+      <div class="po-card-v"><%= overview.without_file %></div>
+      <div class="po-card-s"><%= overview.without_file.positive? ? t("vendor_management.vendor_invoices.reg_card_nofile_sub") : t("vendor_management.vendor_invoices.reg_card_nofile_ok") %></div>
+    </div>
+  </div>
+
+  <% if can_edit && !global %>
+    <h2 class="po-h"><%= t("vendor_management.vendor_invoices.add_heading") %></h2>
+    <div class="po-panel">
+      <% if purchase_orders.empty? %>
+        <div class="po-empty"><%= t("vendor_management.vendor_invoices.add_no_pos") %></div>
+      <% else %>
+        <%= form_with url: projects_vendor_management_po_invoices_path(project), method: :post, scope: "po_invoice", multipart: true, local: true, data: { turbo: false } do |f| %>
+          <input type="hidden" name="return_to" value="invoices">
+          <div class="po-grid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:10px; align-items:end; padding:16px;">
+            <div style="grid-column: span 2;">
+              <label class="form--label" for="vi-po"><%= t("vendor_management.vendor_invoices.attach_to") %> *</label><br>
+              <select name="purchase_order_id" id="vi-po" style="width:100%;" required>
+                <option value=""><%= t("vendor_management.invoice_ai.po_choose") %></option>
+                <% purchase_orders.each do |po| %>
+                  <option value="<%= po.id %>"><%= VendorManagement::PoFilterLabel.call(po, with_project: false) %></option>
+                <% end %>
+              </select>
+              <p class="po-warn"><%= t("vendor_management.invoice_ai.po_note") %></p>
+            </div>
+            <div><label class="form--label" for="po_invoice_invoice_no"><%= t("vendor_management.po_invoices.col_no") %> *</label><br><%= f.text_field :invoice_no, required: true %></div>
+            <div><label class="form--label" for="po_invoice_invoice_date"><%= t("vendor_management.po_invoices.col_date") %></label><br><%= f.date_field :invoice_date %></div>
+            <div><label class="form--label" for="po_invoice_due_date"><%= t("vendor_management.po_invoices.col_due") %></label><br><%= f.date_field :due_date %></div>
+            <div><label class="form--label" for="po_invoice_amount"><%= t("vendor_management.payments.amount") %></label><br><%= f.text_field :amount, placeholder: t("vendor_management.vendor_invoices.add_amount_hint") %></div>
+            <div><label class="form--label" for="vi-files"><%= t("vendor_management.po_invoices.invoice_files") %></label><br><input id="vi-files" type="file" name="files[]" multiple accept="<%= accept %>"></div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; grid-column: span 2;">
+              <%= render(Primer::Beta::Button.new(type: :submit, scheme: :primary)) { t("vendor_management.po_invoices.add_button") } %>
+              <button type="button" class="button" data-vi-ai><%= t("vendor_management.invoice_ai.button") %></button>
+              <input type="file" id="vi-ai-file" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.gif,.webp,application/pdf,image/*" hidden>
+            </div>
+          </div>
+          <%= content_tag(:div, "", id: "vi-ai-box", class: "po-ai", hidden: true, style: "margin: 0 16px 16px;", data: { url: projects_vendor_management_po_invoices_read_path(project), texts: %w[reading failed filled suggested check no_po candidates].to_h { |k| [k, t("vendor_management.invoice_ai.js_#{k}")] }.to_json }) %>
+        <% end %>
+      <% end %>
+    </div>
+  <% end %>
+
+  <h2 class="po-h"><%= t("vendor_management.vendor_invoices.reg_heading") %>
+    <span class="po-h-meta"><%= t("vendor_management.vendor_invoices.reg_meta", shown: invoices.size, total: overview.invoice_count) %></span></h2>
+  <div class="po-panel">
+    <% if global %>
+      <%= form_with url: vendor_management_vendor_invoices_overview_path, method: :get, local: true, html: { id: "vi-project-form" } do %>
+        <div class="po-filter" style="border-bottom:0; padding-bottom: 0;">
+          <label class="form--label" for="vi-project"><%= t("vendor_management.vendor_invoices.col_project") %></label>
+          <select name="q[project_id]" id="vi-project" onchange="this.form.submit()">
+            <option value=""><%= t("vendor_management.vendor_invoices.all_projects") %></option>
+            <% projects.each do |p| %><option value="<%= p.id %>" <%= "selected" if @project_filter.to_s == p.id.to_s %>><%= p.name %></option><% end %>
+          </select>
+        </div>
+      <% end %>
+    <% end %>
+    <div class="po-filter">
+      <select id="vi-po-filter" class="po-pofilter" aria-label="<%= t("vendor_management.vendor_invoices.filter_po") %>">
+        <option value=""><%= t("vendor_management.vendor_invoices.all_pos") %></option>
+        <% filter_purchase_orders.each do |po| %>
+          <option value="<%= po.id %>"><%= VendorManagement::PoFilterLabel.call(po, with_project: global) %></option>
+        <% end %>
+      </select>
+      <select id="vi-state" aria-label="<%= t("vendor_management.po_invoices.col_state") %>">
+        <option value=""><%= t("vendor_management.vendor_invoices.reg_state_all") %></option>
+        <% %w[unpaid partially_paid paid overdue amount_missing].each do |key| %>
+          <option value="<%= key %>"><%= t("vendor_management.po_invoices.state_#{key}") %></option>
+        <% end %>
+        <option value="nofile"><%= t("vendor_management.vendor_invoices.reg_card_nofile") %></option>
+      </select>
+      <input type="search" id="vi-search" placeholder="<%= t("vendor_management.vendor_invoices.search") %>" aria-label="<%= t("vendor_management.vendor_invoices.search") %>">
+    </div>
+
+    <% if invoices.empty? %>
+      <div class="po-empty">
+        <%= t("vendor_management.vendor_invoices.reg_none") %>
+        <% if can_edit && !global %> <%= t("vendor_management.vendor_invoices.reg_none_action") %><% end %>
+      </div>
+    <% else %>
+      <div class="po-scroll">
+        <table class="po-table" id="vi-table">
+          <thead>
+            <tr>
+              <% if global %><th><%= t("vendor_management.vendor_invoices.col_project") %></th><% end %>
+              <th><%= t("vendor_management.po_invoices.col_no") %></th>
+              <th><%= t("vendor_management.vendor_invoices.col_po") %></th>
+              <th><%= t("vendor_management.vendor_invoices.col_vendor") %></th>
+              <th><%= t("vendor_management.po_invoices.col_date") %></th>
+              <th><%= t("vendor_management.po_invoices.col_due") %></th>
+              <th class="r"><%= t("vendor_management.payments.amount") %></th>
+              <th class="r"><%= t("vendor_management.po_invoices.col_paid") %></th>
+              <th class="r"><%= t("vendor_management.po_invoices.col_balance") %></th>
+              <th><%= t("vendor_management.po_invoices.col_state") %></th>
+              <th><%= t("vendor_management.po_invoices.col_files") %></th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <% invoices.each do |invoice| %>
+              <% po = invoice.purchase_order %>
+              <% pills = VendorManagement::InvoiceState.pills(invoice) %>
+              <% states = pills.map(&:first) + (invoice.file_count.zero? ? ["nofile"] : []) %>
+              <tr class="vi-row" data-po="<%= po.id %>" data-states="<%= states.join(" ") %>"
+                  data-name="<%= [invoice.invoice_no, po.po_number, po.vendor&.name, (po.project.name if global), invoice.notes].compact.join(" ").downcase %>">
+                <% if global %><td title="<%= po.project.name %>" style="max-width:170px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><%= link_to po.project.name, project_overview_path(po.project) %></td><% end %>
+                <td style="white-space:nowrap;"><b><%= invoice.invoice_no %></b></td>
+                <td style="white-space:nowrap;"><%= link_to po.po_number, projects_edit_vendor_management_purchase_order_path(po.project, po, anchor: "po-invoices") %></td>
+                <td title="<%= po.vendor&.name %>" style="max-width:190px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><%= po.vendor&.name %></td>
+                <td class="nw"><%= invoice.invoice_date&.strftime("%d-%b-%Y") %></td>
+                <td class="nw"><%= invoice.due_date&.strftime("%d-%b-%Y") %></td>
+                <td class="r"><%= invoice.amount ? "#{po.currency} #{qar.call(invoice.amount)}" : "—" %></td>
+                <td class="r"><%= qar.call(invoice.paid) %></td>
+                <td class="r"><%= invoice.balance ? qar.call(invoice.balance) : "—" %></td>
+                <td><% pills.each do |key, css| %><span class="po-pill <%= css %>"><%= t("vendor_management.po_invoices.state_#{key}") %></span> <% end %></td>
+                <td>
+                  <% invoice.files.each do |file| %>
+                    <%= link_to file.filename.truncate(22), projects_vendor_management_po_invoice_file_download_path(po.project, file), class: "po-chip", title: file.filename %>
+                  <% end %>
+                  <% if invoice.file_count.zero? %><span class="po-part"><%= t("vendor_management.vendor_invoices.reg_no_file") %></span><% end %>
+                </td>
+                <td>
+                  <div class="po-cell">
+                    <div class="po-rowact">
+                      <%= link_to render("purchase_orders/icon", name: :edit), projects_edit_vendor_management_po_invoice_path(po.project, invoice, return_to: return_to), title: t(:button_edit), "aria-label": t(:button_edit) if editable.call(invoice) %>
+                      <% if editable.call(invoice) %>
+                        <button type="button" class="po-ib danger" data-po-confirm-open title="<%= t(:button_delete) %>" aria-label="<%= t(:button_delete) %>"><%= render("purchase_orders/icon", name: :delete) %></button>
+                      <% end %>
+                    </div>
+                    <% if editable.call(invoice) %>
+                      <div class="po-confirm" role="alert">
+                        <%= t("vendor_management.po_invoices.delete_invoice_q", count: invoice.file_count) %>
+                        <%= button_to t(:button_delete), projects_vendor_management_po_invoice_destroy_path(po.project, invoice, return_to: return_to), method: :delete, class: "go", form: { data: { turbo: false } } %>
+                        <button type="button" data-po-confirm-cancel><%= t("vendor_management.po_page.keep") %></button>
+                      </div>
+                    <% end %>
+                  </div>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+      <div class="po-empty" id="vi-none" hidden><%= t("vendor_management.vendor_invoices.no_match") %></div>
+      <% if overview.invoice_count > invoices.size %>
+        <div class="po-note"><%= t("vendor_management.vendor_invoices.reg_truncated", shown: invoices.size, total: overview.invoice_count) %></div>
+      <% end %>
+    <% end %>
+  </div>
+
+  <% if overview.loose_files.any? %>
+    <h2 class="po-h"><%= t("vendor_management.vendor_invoices.loose_heading") %>
+      <span class="po-h-meta"><%= t("vendor_management.vendor_invoices.loose_meta", count: overview.loose_files.size) %></span></h2>
+    <div class="po-panel">
+      <ul class="po-files">
+        <% overview.loose_files.each do |file| %>
+          <% po = file.purchase_order %>
+          <li class="po-file">
+            <span class="po-fi"><%= file.extension.delete(".").upcase.first(4) %></span>
+            <div class="po-fmeta">
+              <%= link_to file.filename, projects_vendor_management_po_invoice_file_download_path(file.project, file) %>
+              <span>
+                <% if global %><%= link_to file.project.name, project_overview_path(file.project) %> · <% end %>
+                <%= link_to po.po_number, projects_edit_vendor_management_purchase_order_path(file.project, po, anchor: "po-invoices") %> ·
+                <%= file.uploaded_by&.name %> · <%= l(file.created_at.to_date, format: :long) %> · <%= number_to_human_size(file.byte_size) %>
+              </span>
+            </div>
+            <div class="po-cell">
+              <div class="po-rowact">
+                <%= link_to render("purchase_orders/icon", name: :download), projects_vendor_management_po_invoice_file_download_path(file.project, file), title: t("vendor_management.po_invoices.download"), "aria-label": t("vendor_management.po_invoices.download") %>
+                <% if can_edit && !global %>
+                  <button type="button" class="po-ib danger" data-po-confirm-open title="<%= t(:button_delete) %>" aria-label="<%= t(:button_delete) %>"><%= render("purchase_orders/icon", name: :delete) %></button>
+                <% end %>
+              </div>
+              <% if can_edit && !global %>
+                <div class="po-confirm" role="alert">
+                  <%= t("vendor_management.po_invoices.delete_q") %>
+                  <%= button_to t(:button_delete), projects_vendor_management_po_invoice_file_destroy_path(file.project, file, return_to: "invoices"), method: :delete, class: "go", form: { data: { turbo: false } } %>
+                  <button type="button" data-po-confirm-cancel><%= t("vendor_management.po_page.keep") %></button>
+                </div>
+              <% end %>
+            </div>
+          </li>
+        <% end %>
+      </ul>
+      <div class="po-note"><%= t("vendor_management.vendor_invoices.loose_hint") %></div>
+    </div>
+  <% end %>
+</div>
+
+<%= javascript_tag nonce: true do %>
+  (function () {
+    document.addEventListener("click", function (e) {
+      var ask = e.target.closest("[data-po-confirm-open]");
+      if (ask) { ask.closest(".po-cell").classList.add("confirming"); return; }
+      var keep = e.target.closest("[data-po-confirm-cancel]");
+      if (keep) keep.closest(".po-cell").classList.remove("confirming");
+    });
+    function setValue(id, value) { var el = document.getElementById(id); if (el && value !== null && value !== undefined && value !== "") el.value = value; }
+    function addLine(box, text, css) { var p = document.createElement("p"); if (css) p.className = css; p.textContent = text; box.appendChild(p); }
+    document.addEventListener("click", function (e) {
+      var ai = e.target.closest("[data-vi-ai]");
+      if (ai) { var f = document.getElementById("vi-ai-file"); if (f) f.click(); return; }
+      var pick = e.target.closest("[data-vi-pick]");
+      if (pick) { var sel = document.getElementById("vi-po"); if (sel) { sel.value = pick.getAttribute("data-vi-pick"); sel.classList.remove("po-suggested"); } }
+    });
+    document.addEventListener("change", function (e) {
+      if (e.target.id !== "vi-ai-file" || !e.target.files.length) return;
+      var file = e.target.files[0], box = document.getElementById("vi-ai-box"), texts = JSON.parse(box.getAttribute("data-texts") || "{}");
+      var token = document.querySelector('meta[name="csrf-token"]');
+      box.hidden = false; box.textContent = texts.reading;
+      var body = new FormData(); body.append("file", file);
+      fetch(box.getAttribute("data-url"), { method: "POST", body: body, credentials: "same-origin", headers: { "X-CSRF-Token": token ? token.content : "", "Accept": "application/json" } })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (x) {
+          box.textContent = "";
+          if (!x.ok) { addLine(box, x.j.error || texts.failed, "po-ai-err"); return; }
+          var j = x.j, sel = document.getElementById("vi-po");
+          setValue("po_invoice_invoice_no", j.invoice_no); setValue("po_invoice_invoice_date", j.invoice_date);
+          setValue("po_invoice_due_date", j.due_date); setValue("po_invoice_amount", j.amount);
+          try { var dt = new DataTransfer(); dt.items.add(file); document.getElementById("vi-files").files = dt.files; } catch (err) {}
+          if (sel) { sel.value = j.po_id ? String(j.po_id) : ""; sel.classList.toggle("po-suggested", !!j.po_id); }
+          addLine(box, texts.filled.replace("%{file}", file.name));
+          if (j.po_id) { addLine(box, texts.suggested.replace("%{po}", j.po_label) + " (" + j.po_reason + ")"); addLine(box, texts.check, "po-ai-warn"); }
+          else { addLine(box, texts.no_po, "po-ai-warn"); }
+          j.warnings.forEach(function (w) { addLine(box, w, "po-ai-warn"); });
+          var others = (j.candidates || []).filter(function (c) { return c.id !== j.po_id; });
+          if (others.length) {
+            addLine(box, texts.candidates);
+            others.forEach(function (c) { var b = document.createElement("button"); b.type = "button"; b.className = "po-chip"; b.setAttribute("data-vi-pick", c.id); b.textContent = c.label; box.appendChild(b); box.appendChild(document.createTextNode(" ")); });
+          }
+        })
+        .catch(function () { box.textContent = ""; addLine(box, texts.failed, "po-ai-err"); });
+      e.target.value = "";
+    });
+    function apply() {
+      var search = document.getElementById("vi-search"), state = document.getElementById("vi-state"), poFilter = document.getElementById("vi-po-filter");
+      if (!search) return;
+      var q = search.value.toLowerCase(), s = state.value, p = poFilter.value, shown = 0;
+      document.querySelectorAll("#vi-table .vi-row").forEach(function (row) {
+        var ok = (!q || row.getAttribute("data-name").indexOf(q) > -1) &&
+                 (!s || (" " + row.getAttribute("data-states") + " ").indexOf(" " + s + " ") > -1) &&
+                 (!p || row.getAttribute("data-po") === p);
+        row.hidden = !ok; if (ok) shown++;
+      });
+      var none = document.getElementById("vi-none"); if (none) none.hidden = shown !== 0;
+    }
+    document.addEventListener("input", function (e) { if (e.target.id === "vi-search") apply(); });
+    document.addEventListener("change", function (e) { if (e.target.id === "vi-state" || e.target.id === "vi-po-filter") apply(); });
+    document.addEventListener("vm:swapped", apply);
+  })();
+<% end %>
+
+<%= render "purchase_orders/live" %>

@@ -1,0 +1,111 @@
+<% po = @purchase_order %>
+<% money = ->(amount) { number_to_currency(amount, unit: "", format: "%n") } %>
+<% invoices = po.po_invoices.with_figures.includes(:files, :installment).order(Arel.sql("invoice_date DESC NULLS LAST, id DESC")).to_a %>
+<% loose = VendorManagement::PoInvoiceFile.without_data.where(purchase_order: po, po_invoice_id: nil).includes(:uploaded_by).order(:created_at).to_a %>
+<% accept = ".pdf,.png,.jpg,.jpeg,.gif,.webp,.tif,.tiff,application/pdf,image/*" %>
+
+<h2 class="po-h" id="po-invoices"><%= t("vendor_management.po_invoices.title") %>
+  <span class="po-h-meta"><%= t("vendor_management.po_invoices.meta", count: invoices.size) %></span></h2>
+<div class="po-panel">
+  <% if invoices.any? %>
+    <div class="po-scroll">
+      <table class="po-table">
+        <thead>
+          <tr>
+            <th><%= t("vendor_management.po_invoices.col_no") %></th>
+            <th><%= t("vendor_management.po_invoices.col_date") %></th>
+            <th><%= t("vendor_management.po_invoices.col_due") %></th>
+            <th class="r"><%= t("vendor_management.payments.amount") %> (<%= po.currency %>)</th>
+            <th class="r"><%= t("vendor_management.po_invoices.col_paid") %></th>
+            <th class="r"><%= t("vendor_management.po_invoices.col_balance") %></th>
+            <th><%= t("vendor_management.po_invoices.col_state") %></th>
+            <th><%= t("vendor_management.po_invoices.col_files") %></th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% invoices.each do |invoice| %>
+            <tr>
+              <td><b><%= invoice.invoice_no %></b>
+                <% if invoice.installment %><br><span class="po-part"><%= invoice.installment.description.to_s.truncate(40) %></span><% end %></td>
+              <td class="nw"><%= invoice.invoice_date&.strftime("%d-%b-%Y") %></td>
+              <td class="nw"><%= invoice.due_date&.strftime("%d-%b-%Y") %></td>
+              <td class="r"><%= invoice.amount ? money.call(invoice.amount) : "—" %></td>
+              <td class="r"><%= money.call(invoice.paid) %></td>
+              <td class="r"><%= invoice.balance ? money.call(invoice.balance) : "—" %></td>
+              <td><% VendorManagement::InvoiceState.pills(invoice).each do |key, css| %><span class="po-pill <%= css %>"><%= t("vendor_management.po_invoices.state_#{key}") %></span> <% end %></td>
+              <td>
+                <% invoice.files.each do |file| %>
+                  <%= link_to file.filename.truncate(24), projects_vendor_management_po_invoice_file_download_path(@project, file), class: "po-chip", title: file.filename %>
+                <% end %>
+                <% if can_edit? %>
+                  <%= form_with url: projects_vendor_management_po_invoice_files_path(@project), method: :post, multipart: true, local: true, data: { turbo: false }, html: { style: "display:inline;" } do %>
+                    <input type="hidden" name="purchase_order_id" value="<%= po.id %>">
+                    <input type="hidden" name="po_invoice_id" value="<%= invoice.id %>">
+                    <label class="po-link-btn" style="cursor:pointer;"><%= t("vendor_management.po_invoices.add_file") %>
+                      <input type="file" name="files[]" multiple accept="<%= accept %>" hidden onchange="this.form.requestSubmit()"></label>
+                  <% end %>
+                <% end %>
+              </td>
+              <td>
+                <% if can_edit? %>
+                  <div class="po-cell">
+                    <div class="po-rowact">
+                      <% unless invoice.payment_state == "paid" %><button type="button" class="po-link-btn" data-po-record data-invoice="<%= invoice.id %>" data-amount="<%= invoice.balance.to_f.positive? ? invoice.balance.to_f : "" %>" data-description="<%= invoice.invoice_no %>"><%= t("vendor_management.po_page.record_payment") %></button><% end %>
+                      <%= link_to render("purchase_orders/icon", name: :edit), projects_edit_vendor_management_po_invoice_path(@project, invoice), title: t(:button_edit), "aria-label": t(:button_edit) %>
+                      <button type="button" class="po-ib danger" data-po-confirm-open title="<%= t(:button_delete) %>" aria-label="<%= t(:button_delete) %>"><%= render("purchase_orders/icon", name: :delete) %></button>
+                    </div>
+                    <div class="po-confirm" role="alert">
+                      <%= t("vendor_management.po_invoices.delete_invoice_q", count: invoice.file_count) %>
+                      <%= button_to t(:button_delete), projects_vendor_management_po_invoice_destroy_path(@project, invoice), method: :delete, class: "go", form: { data: { turbo: false } } %>
+                      <button type="button" data-po-confirm-cancel><%= t("vendor_management.po_page.keep") %></button>
+                    </div>
+                  </div>
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% else %>
+    <div class="po-empty"><%= t("vendor_management.po_invoices.none_yet") %></div>
+  <% end %>
+
+  <% if can_edit? %>
+    <details class="po-add" id="po-new-invoice" <%= "open" if invoices.empty? %>>
+      <summary><%= t("vendor_management.po_invoices.add") %></summary>
+      <%= form_with url: projects_vendor_management_po_invoices_path(@project), method: :post, scope: "po_invoice", multipart: true, local: true, data: { turbo: false } do |f| %>
+        <input type="hidden" name="purchase_order_id" value="<%= po.id %>">
+        <div class="po-grid">
+          <div><label class="form--label" for="po_invoice_invoice_no"><%= t("vendor_management.po_invoices.col_no") %> *</label><br><%= f.text_field :invoice_no, required: true %></div>
+          <div><label class="form--label" for="po_invoice_invoice_date"><%= t("vendor_management.po_invoices.col_date") %></label><br><%= f.date_field :invoice_date %></div>
+          <div><label class="form--label" for="po_invoice_due_date"><%= t("vendor_management.po_invoices.col_due") %></label><br><%= f.date_field :due_date %></div>
+          <div><label class="form--label" for="po_invoice_amount"><%= t("vendor_management.payments.amount") %> (<%= po.currency %>)</label><br><%= f.text_field :amount %></div>
+          <div><label class="form--label" for="po_invoice_installment_id"><%= t("vendor_management.po_invoices.schedule_line") %></label><br>
+            <%= f.select :installment_id, [[t("vendor_management.po_invoices.no_schedule_line"), ""]] + po.po_installments.map { |i| ["#{i.description.to_s.truncate(40)}#{" · #{money.call(i.amount)}" if i.amount}", i.id] } %></div>
+          <div><label class="form--label" for="vi-new-files"><%= t("vendor_management.po_invoices.invoice_files") %></label><br><input id="vi-new-files" type="file" name="files[]" multiple accept="<%= accept %>"></div>
+          <div><%= render(Primer::Beta::Button.new(type: :submit, scheme: :primary)) { t("vendor_management.po_invoices.add_button") } %></div>
+        </div>
+      <% end %>
+    </details>
+  <% end %>
+
+  <% if loose.any? %>
+    <div class="po-loose">
+      <b><%= t("vendor_management.po_invoices.loose_title", count: loose.size) %></b>
+      <% loose.each do |file| %>
+        <div style="margin-top:6px;">
+          <%= link_to file.filename, projects_vendor_management_po_invoice_file_download_path(@project, file) %>
+          <span class="po-part"><%= number_to_human_size(file.byte_size) %></span>
+          <% if can_edit? && invoices.any? %>
+            <%= form_with url: projects_attach_vendor_management_po_invoice_file_path(@project, file), method: :patch, local: true, data: { turbo: false } do %>
+              <select name="po_invoice_id"><% invoices.each do |i| %><option value="<%= i.id %>"><%= i.invoice_no %></option><% end %></select>
+              <button type="submit" class="po-link-btn"><%= t("vendor_management.po_invoices.attach") %></button>
+            <% end %>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+</div>

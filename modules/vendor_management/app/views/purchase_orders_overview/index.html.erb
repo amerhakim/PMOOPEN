@@ -1,0 +1,13 @@
+<% title = t(@mine ? "vendor_management.purchase_orders_overview.title_mine" : "vendor_management.purchase_orders_overview.title") %>
+<% html_title title %>
+
+<%=
+  render(Primer::OpenProject::PageHeader.new) do |header|
+    header.with_title { title }
+    header.with_breadcrumbs([title])
+  end
+%>
+
+<%= render "purchase_orders_overview/scope_tabs", mine: @mine, counts: @scope_counts %>
+
+<%= render(VendorManagement::PurchaseOrdersOverview::IndexComponent.new(purchase_orders: @purchase_orders, filters: @filters, can_create: @can_create, summary: @summary)) %>

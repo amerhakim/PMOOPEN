@@ -1,0 +1,97 @@
+<% po = @purchase_order %>
+<% money = ->(amount) { number_to_currency(amount, unit: "", format: "%n") } %>
+<% installments = po.po_installments.to_a %>
+<% invoices_by_installment = po.po_invoices.group_by(&:installment_id) %>
+<% unallocated = po.total_paid.to_f %>
+
+<h2 class="po-h" id="po-schedule"><%= t("vendor_management.po_schedule.heading") %>
+  <span class="po-h-meta"><%= t("vendor_management.po_page.payments_meta", terms: po.payment_terms.to_s.squish.truncate(70)) %></span></h2>
+<div class="po-panel">
+  <% if installments.any? %>
+    <div class="po-scroll">
+      <table class="po-table">
+        <thead>
+          <tr>
+            <th><%= t("vendor_management.po_ai.col_description") %></th>
+            <th class="r">%</th>
+            <th class="r"><%= t("vendor_management.po_ai.col_amount") %> (<%= po.currency %>)</th>
+            <th><%= t("vendor_management.po_ai.col_due_on") %></th>
+            <th><%= t("vendor_management.po_schedule.col_invoices") %></th>
+            <th><%= t("vendor_management.po_schedule.col_state") %></th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% installments.each do |row| %>
+            <%
+              amount = row.amount.to_f
+              if unallocated >= amount - 0.01 && amount.positive?
+                state = :paid
+                unallocated -= amount
+              elsif unallocated.positive? && amount.positive?
+                state = :partial
+                unallocated = 0
+              else
+                state = row.due_on && row.due_on < Date.current ? :overdue : :upcoming
+              end
+              pill = { paid: "good", partial: "warn", overdue: "bad", upcoming: "" }[state]
+              linked = invoices_by_installment[row.id].to_a
+            %>
+            <tr>
+              <td><%= row.description %></td>
+              <td class="r"><%= row.percent ? row.percent.to_f.round(2) : "" %></td>
+              <td class="r"><%= money.call(amount) %></td>
+              <td class="nw"><%= row.due_on&.strftime("%d-%b-%Y") %></td>
+              <td>
+                <% linked.each do |invoice| %><a class="po-chip" href="#po-invoices" title="<%= invoice.invoice_no %>"><%= invoice.invoice_no %></a> <% end %>
+                <% if can_edit? && linked.empty? %>
+                  <button type="button" class="po-link-btn" data-po-new-invoice data-installment="<%= row.id %>" data-amount="<%= amount if amount.positive? %>" data-due="<%= row.due_on&.iso8601 %>"><%= t("vendor_management.po_schedule.add_invoice") %></button>
+                <% end %>
+              </td>
+              <td><span class="po-pill <%= pill %>"><%= t("vendor_management.po_page.state_#{state}") %></span></td>
+              <td>
+                <% if can_edit? %>
+                  <div class="po-cell">
+                    <div class="po-rowact">
+                      <%= link_to render("purchase_orders/icon", name: :edit), projects_edit_vendor_management_po_installment_path(@project, row), title: t(:button_edit), "aria-label": t(:button_edit) %>
+                      <button type="button" class="po-ib danger" data-po-confirm-open title="<%= t(:button_delete) %>" aria-label="<%= t(:button_delete) %>"><%= render("purchase_orders/icon", name: :delete) %></button>
+                    </div>
+                    <div class="po-confirm" role="alert">
+                      <%= t("vendor_management.po_schedule.delete_q") %>
+                      <%= button_to t(:button_delete), projects_vendor_management_po_installment_destroy_path(@project, row), method: :delete, class: "go", form: { data: { turbo: false } } %>
+                      <button type="button" data-po-confirm-cancel><%= t("vendor_management.po_page.keep") %></button>
+                    </div>
+                  </div>
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+          <tr class="sum">
+            <td><%= t("vendor_management.po_page.total") %></td>
+            <td class="r"><%= installments.sum { |r| r.percent.to_f }.round(2).then { |p| p.zero? ? "" : p } %></td>
+            <td class="r"><%= money.call(installments.sum { |r| r.amount.to_f }) %></td>
+            <td colspan="4"></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  <% else %>
+    <div class="po-empty"><%= t("vendor_management.po_schedule.empty") %></div>
+  <% end %>
+
+  <% if can_edit? %>
+    <details class="po-add" <%= "open" if installments.empty? %>>
+      <summary><%= t("vendor_management.po_schedule.add") %></summary>
+      <%= form_with url: projects_vendor_management_po_installments_path(@project, po), method: :post, scope: "po_installment", local: true, data: { turbo: false } do |f| %>
+        <div class="po-grid">
+          <div style="grid-column: span 2;"><label class="form--label" for="po_installment_description"><%= t("vendor_management.po_ai.col_description") %></label><br><%= f.text_field :description, required: true, placeholder: t("vendor_management.po_schedule.description_hint") %></div>
+          <div><label class="form--label" for="po_installment_percent">%</label><br><%= f.text_field :percent, placeholder: "30" %></div>
+          <div><label class="form--label" for="po_installment_amount"><%= t("vendor_management.po_ai.col_amount") %> (<%= po.currency %>)</label><br><%= f.text_field :amount %></div>
+          <div><label class="form--label" for="po_installment_due_on"><%= t("vendor_management.po_ai.col_due_on") %></label><br><%= f.date_field :due_on %></div>
+          <div><%= render(Primer::Beta::Button.new(type: :submit, scheme: :primary)) { t("vendor_management.po_schedule.add_button") } %></div>
+        </div>
+        <p class="po-note" style="padding-top:0;"><%= t("vendor_management.po_schedule.hint", total: "#{money.call(po.total_value)} #{po.currency}") %></p>
+      <% end %>
+    </details>
+  <% end %>
+</div>

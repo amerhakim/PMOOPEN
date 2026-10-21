@@ -1,0 +1,16 @@
+<% html_title t("vendor_management.purchase_orders.title") %>
+
+<%=
+  render(Primer::OpenProject::PageHeader.new) do |header|
+    header.with_title { t("vendor_management.purchase_orders.title") }
+    header.with_breadcrumbs([t("vendor_management.purchase_orders.title")])
+  end
+%>
+
+<div data-vm-live="pos">
+<%= render "purchase_orders_overview/summary_cards", summary: @summary %>
+
+<%= render(VendorManagement::PurchaseOrders::IndexComponent.new(purchase_orders: @purchase_orders, can_edit: can_edit?, filters: @filters, project: @project)) %>
+</div>
+
+<%= render "purchase_orders/live" %>

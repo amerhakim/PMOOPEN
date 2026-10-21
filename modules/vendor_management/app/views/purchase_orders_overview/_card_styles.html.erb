@@ -1,0 +1,24 @@
+<style>
+  .po-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin: 4px 0 4px; }
+  .po-card { border-radius: 10px; padding: 16px 20px 14px; color: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.12); min-width: 0; }
+  .po-card.blue  { background: linear-gradient(135deg, #1a67a3, #124a78); }
+  .po-card.emerald { background: linear-gradient(135deg, #0b8a5f, #075f42); }
+  .po-cards.six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (min-width: 1750px) { .po-cards.six { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  @media (max-width: 1000px) { .po-cards.six { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 620px) { .po-cards.six { grid-template-columns: minmax(0, 1fr); } }
+  .po-card.indigo { background: linear-gradient(135deg, #5b4bb7, #3d3282); }
+  .po-card.orange { background: linear-gradient(135deg, #d9692b, #a14510); }
+  .po-card.teal  { background: linear-gradient(135deg, #0e8a94, #0a6168); }
+  .po-card.green { background: linear-gradient(135deg, #1f9d55, #166b3b); }
+  .po-card.coral { background: linear-gradient(135deg, #e5533d, #b83228); }
+  .po-card.amber { background: linear-gradient(135deg, #b7791f, #8a5a00); }
+  .po-card.red   { background: linear-gradient(135deg, #d64545, #9b2c2c); }
+  .po-card.grey  { background: linear-gradient(135deg, #6b7785, #4a5562); }
+  .po-card-k { white-space: nowrap; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .95; }
+  .po-card-k svg { width: 16px; height: 16px; flex: none; }
+  .po-card-v { font-size: 23px; font-weight: 600; line-height: 1.2; margin-top: 6px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .po-card-v small { font-size: 14px; font-weight: 500; opacity: .85; }
+  .po-card-s { font-size: 12.5px; margin-top: 6px; opacity: .95; }
+  .po-cards-note { font-size: 12px; color: var(--fgColor-muted, #59636e); margin: 6px 0 14px; }
+</style>

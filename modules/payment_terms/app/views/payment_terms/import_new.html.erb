@@ -1,0 +1,148 @@
+<% html_title t("payment_terms.import.title") %>
+
+<%=
+  render(Primer::OpenProject::PageHeader.new) do |header|
+    header.with_title { t("payment_terms.import.title") }
+    header.with_breadcrumbs(
+      [
+        { href: projects_payment_terms_path(@project), text: t("label_payment_terms") },
+        t("payment_terms.import.title")
+      ]
+    )
+  end
+%>
+
+<%= render "purchase_orders/po_page_styles" %>
+<style>
+  .pt-imp { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr); gap: 20px; align-items: start; margin-top: 4px; }
+  @media (max-width: 920px) { .pt-imp { grid-template-columns: minmax(0, 1fr); } }
+  .pt-imp .po-panel > h3 { text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--po-ink); }
+  .pt-imp-body { padding: 20px; display: grid; gap: 18px; }
+  .pt-imp-drop { position: relative; border: 2px dashed #b9c4d0; border-radius: 12px; background: #f8fafc; padding: 34px 20px; text-align: center; transition: border-color .15s ease, background-color .15s ease; }
+  .pt-imp-drop:hover, .pt-imp-drop.over { border-color: var(--po-accent); background: #eef5fb; }
+  .pt-imp-drop:focus-within { outline: 3px solid rgba(31, 95, 153, .35); outline-offset: 2px; }
+  .pt-imp-drop.has-file { border-style: solid; border-color: var(--po-good); background: #f1faf4; }
+  .pt-imp-drop input[type=file] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  .pt-imp-drop svg { width: 38px; height: 38px; color: var(--po-accent); }
+  .pt-imp-drop.has-file svg { color: var(--po-good); }
+  .pt-imp-drop .t { display: block; font-size: 16px; font-weight: 700; margin-top: 8px; }
+  .pt-imp-drop .s { display: block; color: var(--po-muted); margin-top: 4px; }
+  .pt-imp-types { display: flex; gap: 6px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
+  .pt-imp-types span { font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: #fff; border: 1px solid var(--po-line); color: var(--po-muted); }
+  .pt-imp-file-name { word-break: break-all; }
+  .pt-imp-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .pt-imp-actions input[disabled] { opacity: .5; cursor: not-allowed; }
+  .pt-imp-steps { list-style: none; margin: 0; padding: 18px 20px 6px; display: grid; gap: 0; counter-reset: s; }
+  .pt-imp-steps li { position: relative; padding: 0 0 18px 44px; counter-increment: s; }
+  .pt-imp-steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--po-accent); color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 13px; }
+  .pt-imp-steps li:not(:last-child)::after { content: ""; position: absolute; left: 13px; top: 32px; bottom: 4px; width: 2px; background: var(--po-soft); }
+  .pt-imp-steps b { display: block; font-size: 14px; }
+  .pt-imp-steps span { color: var(--po-muted); display: block; margin-top: 2px; }
+  .pt-imp-private { display: flex; gap: 12px; padding: 14px 20px; border-top: 1px solid var(--po-line); background: var(--po-band); align-items: flex-start; }
+  .pt-imp-private svg { flex: none; width: 22px; height: 22px; color: var(--po-good); margin-top: 1px; }
+  .pt-imp-private b { display: block; }
+  .pt-imp-private span { color: var(--po-muted); }
+  .pt-imp-split { padding: 14px 20px 16px; border-top: 1px solid var(--po-line); }
+  .pt-imp-split b.h { display: block; font-size: 14px; }
+  .pt-imp-split p { margin: 4px 0 10px; color: var(--po-muted); }
+  .pt-imp-split table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .pt-imp-split th { text-align: left; font-weight: 600; color: var(--po-muted); padding: 4px 8px; border-bottom: 1px solid var(--po-line); }
+  .pt-imp-split td { padding: 4px 8px; border-bottom: 1px solid var(--po-soft); }
+  .pt-imp-split td.n { text-align: right; white-space: nowrap; }
+  .pt-imp-split tr.first td { border-top: 1px solid var(--po-line); }
+  .pt-imp-split td.l { font-weight: 600; }
+  @media (prefers-reduced-motion: reduce) { .pt-imp-drop { transition: none; } }
+</style>
+
+<% if @errors.present? %>
+  <div class="flash error" role="alert" style="max-width: 1180px; margin-bottom: 16px;">
+    <strong><%= t("payment_terms.import.errors_title") %></strong>
+    <ul style="margin: 6px 0 0 18px;">
+      <% @errors.first(30).each do |message| %><li><%= message %></li><% end %>
+      <% if @errors.size > 30 %><li><%= t("payment_terms.import.more_errors", count: @errors.size - 30) %></li><% end %>
+    </ul>
+  </div>
+<% end %>
+
+<div class="po-page pt-imp">
+  <%= form_with url: projects_import_payment_terms_path(@project), method: :post, multipart: true, local: true, data: { turbo: false }, html: { id: "pt-imp-form" } do |f| %>
+    <div class="po-panel">
+      <h3><%= t("payment_terms.import.upload_title") %></h3>
+      <div class="pt-imp-body">
+        <div>
+          <div class="pt-imp-drop" data-pt-imp-drop>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+            <span class="t" data-pt-imp-title><%= t("payment_terms.import.drop_title") %></span>
+            <span class="s" data-pt-imp-sub><%= t("payment_terms.import.drop_sub") %></span>
+            <div class="pt-imp-types" aria-hidden="true"><span>XLSX</span></div>
+            <input id="file" type="file" name="file" accept=".xlsx" required aria-label="<%= t("payment_terms.import.file_label") %>">
+          </div>
+          <p class="po-hint" style="margin: 8px 0 0; font-size: 12.5px; color: var(--po-muted);"><%= t("payment_terms.import.file_hint") %></p>
+        </div>
+
+        <div class="pt-imp-actions">
+          <%= f.submit t("payment_terms.import.submit"), class: "button -highlight", id: "pt-imp-submit", disabled: true %>
+          <%= link_to t(:button_cancel), projects_payment_terms_path(@project), class: "button" %>
+          <%= link_to t("payment_terms.import.download_sample"), projects_import_sample_payment_terms_path(@project), style: "margin-left: auto; font-size: 13px;" %>
+        </div>
+      </div>
+    </div>
+  <% end %>
+
+  <aside class="po-panel" aria-label="<%= t("payment_terms.import.how_title") %>">
+    <h3><%= t("payment_terms.import.how_title") %></h3>
+    <ol class="pt-imp-steps">
+      <li><b><%= t("payment_terms.import.step1_title") %></b><span><%= t("payment_terms.import.step1_body") %> <%= link_to t("payment_terms.import.download_sample"), projects_import_sample_payment_terms_path(@project) %></span></li>
+      <li><b><%= t("payment_terms.import.step2_title") %></b><span><%= t("payment_terms.import.step2_body") %></span></li>
+      <li><b><%= t("payment_terms.import.step3_title") %></b><span><%= t("payment_terms.import.step3_body") %></span></li>
+    </ol>
+    <div class="pt-imp-split">
+      <b class="h"><%= t("payment_terms.import.split_title") %></b>
+      <p><%= t("payment_terms.import.split_intro") %></p>
+      <table>
+        <thead><tr><th><%= t("payment_terms.import.ex_line") %></th><th><%= t("payment_terms.import.ex_payment") %></th><th class="n"><%= t("payment_terms.import.ex_percent") %></th></tr></thead>
+        <tbody>
+          <tr class="first"><td class="l">Licenses <span style="font-weight: 400; color: var(--po-muted);">1,000,000 QAR</span></td><td><%= t("payment_terms.import.ex_advance") %></td><td class="n">50%</td></tr>
+          <tr><td class="l">Licenses</td><td><%= t("payment_terms.import.ex_delivery") %></td><td class="n">50%</td></tr>
+          <tr class="first"><td class="l">Development <span style="font-weight: 400; color: var(--po-muted);">500,000 QAR</span></td><td><%= t("payment_terms.import.ex_milestone1") %></td><td class="n">30%</td></tr>
+          <tr><td class="l">Development</td><td><%= t("payment_terms.import.ex_milestone2") %></td><td class="n">70%</td></tr>
+        </tbody>
+      </table>
+      <p style="margin: 10px 0 0;"><%= t("payment_terms.import.split_note") %></p>
+    </div>
+    <div class="pt-imp-private">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+      <div><b><%= t("payment_terms.import.safe_title") %></b><span><%= t("payment_terms.import.safe_body") %></span></div>
+    </div>
+  </aside>
+</div>
+
+<%= javascript_tag nonce: true do %>
+  (function () {
+    var form = document.getElementById("pt-imp-form");
+    if (!form) return;
+    var drop = form.querySelector("[data-pt-imp-drop]");
+    var input = form.querySelector("input[type=file]");
+    var title = form.querySelector("[data-pt-imp-title]");
+    var sub = form.querySelector("[data-pt-imp-sub]");
+    var submit = document.getElementById("pt-imp-submit");
+    var idleTitle = title.textContent, idleSub = sub.textContent;
+    var changeText = <%= raw t("payment_terms.import.change_file").to_json %>;
+    var sendingText = <%= raw t("payment_terms.import.sending").to_json %>;
+
+    function size(bytes) { return bytes > 1048576 ? (bytes / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(bytes / 1024)) + " KB"; }
+    function refresh() {
+      var file = input.files && input.files[0];
+      drop.classList.toggle("has-file", !!file);
+      title.textContent = file ? file.name : idleTitle;
+      title.classList.toggle("pt-imp-file-name", !!file);
+      sub.textContent = file ? size(file.size) + " · " + changeText : idleSub;
+      submit.disabled = !file;
+    }
+    input.addEventListener("change", refresh);
+    ["dragenter", "dragover"].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add("over"); }); });
+    ["dragleave", "drop"].forEach(function (ev) { drop.addEventListener(ev, function () { drop.classList.remove("over"); }); });
+    form.addEventListener("submit", function () { submit.value = sendingText; setTimeout(function () { submit.disabled = true; }, 0); });
+    refresh();
+  })();
+<% end %>

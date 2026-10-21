@@ -1,0 +1,79 @@
+<%# The sign-in pages (login, forgot password, register ...) in the look of the QDS website (www.qdsnet.com):
+    near-black background with the team photo, Rajdhani headings, deep blue (#234C73) buttons, 5px corners.
+    Only rendered for AccountController pages; the pictures and the font are served by
+    CustomBrandingController#login_asset (public, because nobody is signed in yet). %>
+<% asset = ->(name) { custom_branding_login_asset_path(name: name, v: 1) } %>
+<style type="text/css">
+  @font-face { font-family: "QDS Rajdhani"; font-weight: 600; font-style: normal; font-display: swap; src: url(<%= asset.call("rajdhani-600.woff2") %>) format("woff2"); }
+  @font-face { font-family: "QDS Rajdhani"; font-weight: 700; font-style: normal; font-display: swap; src: url(<%= asset.call("rajdhani-700.woff2") %>) format("woff2"); }
+
+  body.controller-account {
+    --qds-bg: #141416; --qds-panel: #1a1a1c; --qds-blue: #234C73; --qds-blue-hover: #2d6296; --qds-link: #7fb0e3; --qds-text: #bebebe;
+    background: var(--qds-bg) url(<%= asset.call("hero.jpg") %>) center top / cover no-repeat fixed !important;
+    color: var(--qds-text);
+    min-height: 100vh;
+  }
+  /* dark veil over the photo, and the thin wave lines of the site's hero along the bottom */
+  body.controller-account::before { content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background: linear-gradient(rgba(20, 20, 22, .72), rgba(20, 20, 22, .86) 60%, #141416); }
+  body.controller-account::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: 300px; z-index: 0; pointer-events: none; opacity: .55;
+    background: url(<%= asset.call("shape.png") %>) center bottom / 100% 100% no-repeat; }
+  body.controller-account #wrapper { position: relative; z-index: 1; background: transparent !important; }
+
+  /* header: the QDS logo on the left, the company's contact line on the right (as on the website) */
+  body.controller-account .op-app-header { background: rgba(20, 20, 22, .85) url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 628 232'><rect x='0' y='102' width='44' height='120' fill='%23fff'/><path d='M96.9 32.2A70 70 0 0 1 96.9 171.8' fill='none' stroke='%2355A0D4' stroke-width='44'/><path d='M87.1 171.8A70 70 0 0 1 87.1 32.2' fill='none' stroke='%23fff' stroke-width='44'/><path transform='translate(12 0)' d='M198 222V10h42l48 82 48-82h42v212h-46V108l-44 75-44-75v114z' fill='%23fff'/><circle cx='522' cy='116' r='83' fill='none' stroke='%23fff' stroke-width='46'/></svg>") center / auto 46px no-repeat !important; border-bottom: 1px solid rgba(255, 255, 255, .08) !important; box-shadow: none !important; height: 92px; position: relative; }
+  body.controller-account .op-app-header--center, body.controller-account .op-app-header--end,
+  body.controller-account .op-app-header--start nav > button, body.controller-account .op-app-header--start nav > dialog-helper { display: none !important; }
+    /* the logo is drawn by the header itself, so it also shows on phones (where core swaps in its small icon) */
+  body.controller-account .op-app-header .op-logo, body.controller-account .op-app-header .op-logo--icon { display: none !important; }
+  body.controller-account .op-app-header::before { content: ""; position: absolute; left: 28px; top: 16px; width: 150px; height: 60px;
+    background: url(<%= asset.call("logo.png") %>) left center / contain no-repeat; }
+  body.controller-account .op-app-header::after { content: "+974 4443 9900    |    info@qdsnet.com    |    Al Sadd, Doha 13856 Qatar"; position: absolute; right: 32px; top: 50%; transform: translateY(-50%);
+    font-size: 14px; color: var(--qds-text); white-space: pre; }
+  @media (max-width: 1000px) { body.controller-account .op-app-header::after { display: none; } }
+  @media (max-width: 560px) { body.controller-account .op-app-header { background-position: right 18px center !important; background-size: auto 34px !important; } }
+
+  /* page: a headline like the website's hero, then the sign-in card */
+  body.controller-account #content-wrapper, body.controller-account #content { background: transparent !important; }
+  body.controller-account .content-overlay { display: none !important; }
+  body.controller-account #content-body { display: flex; flex-direction: column; align-items: center; padding: 34px 16px 90px; }
+  body.controller-account #content-body::before { content: "Delivering Outcomes, Not Just Projects"; order: -2; display: block; width: 100%; max-width: 1300px; margin: 0 auto 6px; text-align: center; color: #fff;
+    font: 600 clamp(28px, 4.2vw, 54px)/1.12 "QDS Rajdhani", Rajdhani, system-ui, sans-serif; text-transform: uppercase; letter-spacing: .01em; }
+  /* the two taglines are the page headline; the PMO wordmark lives in the header */
+  body.controller-account #content-body::after { content: "One Standard. Every Project."; order: -1; display: block; width: 100%; max-width: 1300px; margin: 0 auto 26px; text-align: center; color: #fff;
+    font: 600 clamp(20px, 2.9vw, 38px)/1.15 "QDS Rajdhani", Rajdhani, system-ui, sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+  body.controller-account #menu-toggle--expand-button, body.controller-account #content-body > .Button { display: none !important; }
+
+  body.controller-account #content .form.-bordered, body.controller-account #login-form {
+    width: min(440px, calc(100vw - 32px)); margin: 0 auto; padding: 32px 32px 28px;
+    background: rgba(26, 26, 28, .94) !important; border: 1px solid rgba(255, 255, 255, .1) !important; border-radius: 5px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .55); color: var(--qds-text);
+  }
+  body.controller-account #content .form.-bordered h1, body.controller-account #login-form h1 {
+    color: #fff; font: 700 32px/1.1 "QDS Rajdhani", Rajdhani, system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; margin: 0 0 6px; border: 0;
+  }
+  body.controller-account #login-form h1::before { content: "QDS PMO PORTAL"; display: block; margin-bottom: 8px; font-size: 13px; letter-spacing: .32em; color: #5b8fc4; }
+  body.controller-account .form--separator { border: 0; border-top: 1px solid rgba(255, 255, 255, .1); margin: 14px 0 20px; }
+  body.controller-account .FormControl-label, body.controller-account label { color: var(--qds-text); font-weight: 600; letter-spacing: .02em; }
+  body.controller-account .FormControl-input, body.controller-account #content input[type="text"], body.controller-account #content input[type="password"], body.controller-account #content input[type="email"] {
+    height: 44px; background: #fff !important; color: #000 !important; caret-color: #000; border: 1px solid rgba(255, 255, 255, .35) !important; border-radius: 5px !important; box-shadow: none !important;
+  }
+  body.controller-account .FormControl-input:focus, body.controller-account #content input:focus { border-color: #5b8fc4 !important; outline: 0; box-shadow: 0 0 0 3px rgba(91, 143, 196, .3) !important; }
+  body.controller-account input:-webkit-autofill { -webkit-text-fill-color: #000; box-shadow: 0 0 0 1000px #fff inset !important; caret-color: #000; }
+  body.controller-account .Button--primary, body.controller-account #content button[type="submit"] {
+    height: 44px; padding: 0 30px; background: var(--qds-blue) !important; border: 0 !important; border-radius: 5px !important; color: #fff !important; box-shadow: none !important;
+    font: 700 17px "QDS Rajdhani", Rajdhani, system-ui, sans-serif; text-transform: uppercase; letter-spacing: 1.28px;
+  }
+  body.controller-account .Button--primary:hover, body.controller-account #content button[type="submit"]:hover { background: var(--qds-blue-hover) !important; }
+  body.controller-account #content a, body.controller-account .Link { color: var(--qds-link) !important; }
+  body.controller-account #content a:hover { color: #fff !important; }
+  body.controller-account .op-toast, body.controller-account .flash { border-radius: 5px; }
+  body.controller-account .login-auth-providers { margin-top: 18px; }
+  body.controller-account .login-auth-providers-title { border-color: rgba(255, 255, 255, .12) !important; color: #8d8d93 !important; }
+  body.controller-account .login-auth-providers-title span { background: #1a1a1c !important; color: #8d8d93 !important; padding: 0 12px; }
+  body.controller-account .login-auth-providers-title::before, body.controller-account .login-auth-providers-title::after { border-color: rgba(255, 255, 255, .12) !important; }
+
+  body.controller-account #content-wrapper::after { content: "Copyright \00A9  <%= Time.current.year %>. All rights reserved. QDS"; position: fixed; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 13px; color: #8d8d93; z-index: 2; pointer-events: none; }
+  /* the copyright line floats at the bottom of the screen: on short screens it would sit on top of the card, so it is left out */
+  @media (max-height: 960px) { body.controller-account #content-wrapper::after { display: none; } }
+</style>

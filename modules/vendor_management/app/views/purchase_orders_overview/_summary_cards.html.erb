@@ -1,0 +1,63 @@
+<% qar = ->(amount) { number_to_currency(amount.to_f, unit: "QAR ", format: "%u%n") } %>
+<% icons = {
+     paid: '<rect x="1.8" y="3.5" width="12.4" height="9" rx="1.6"/><path d="M1.8 6.6h12.4"/><path d="M4.4 10h2.4"/>',
+     left: '<circle cx="8" cy="8" r="6.5"/><path d="M8 4.4V8l2.4 1.6"/>',
+     collected: '<path d="M2 8.5l3.6 3.6L14 3.8"/>'
+   } %>
+<% svg = ->(name) { content_tag(:svg, icons.fetch(name).html_safe, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true") } %>
+<% difference = summary.difference %>
+<% tone = difference.nil? ? "grey" : (difference.negative? ? "red" : "emerald") %>
+<%= render "purchase_orders_overview/card_styles" %>
+<div class="po-cards six">
+  <div class="po-card blue">
+    <div class="po-card-k"><%= t("vendor_management.purchase_orders_overview.card_po_total") %></div>
+    <div class="po-card-v"><%= qar.call(summary.po_total) %></div>
+    <div class="po-card-s"><%= t("vendor_management.purchase_orders_overview.card_po_sub", pos: t("vendor_management.purchase_orders_overview.n_pos", count: summary.po_count), projects: t("vendor_management.purchase_orders_overview.n_projects", count: summary.project_count)) %></div>
+  </div>
+  <div class="po-card indigo">
+    <div class="po-card-k"><%= svg.call(:paid) %><%= t("vendor_management.purchase_orders_overview.card_paid") %></div>
+    <div class="po-card-v"><%= qar.call(summary.paid_total) %></div>
+    <div class="po-card-s"><%= t("vendor_management.purchase_orders_overview.card_paid_sub", count: summary.payment_count) %></div>
+  </div>
+  <div class="po-card <%= summary.remaining_total.negative? ? "red" : "orange" %>">
+    <div class="po-card-k"><%= svg.call(:left) %><%= t("vendor_management.purchase_orders_overview.card_remaining") %></div>
+    <div class="po-card-v"><%= qar.call(summary.remaining_total) %></div>
+    <div class="po-card-s"><%= summary.remaining_total.negative? ? t("vendor_management.purchase_orders_overview.card_remaining_over") : t("vendor_management.purchase_orders_overview.card_remaining_sub", percent: summary.po_total.positive? ? (summary.remaining_total / summary.po_total * 100).round(1) : 0) %></div>
+  </div>
+  <div class="po-card teal">
+    <div class="po-card-k"><%= t("vendor_management.purchase_orders_overview.card_invoices_total") %></div>
+    <% if summary.invoices_visible? %>
+      <div class="po-card-v"><%= qar.call(summary.invoice_total) %></div>
+      <div class="po-card-s"><%= t("vendor_management.purchase_orders_overview.card_invoices_sub", invoiced: qar.call(summary.invoiced_total)) %></div>
+    <% else %>
+      <div class="po-card-v">&mdash;</div>
+      <div class="po-card-s"><%= t("vendor_management.purchase_orders_overview.card_no_access") %></div>
+    <% end %>
+  </div>
+  <div class="po-card green">
+    <div class="po-card-k"><%= svg.call(:collected) %><%= t("vendor_management.purchase_orders_overview.card_collected") %></div>
+    <% if summary.invoices_visible? %>
+      <div class="po-card-v"><%= qar.call(summary.collected_total) %></div>
+      <div class="po-card-s"><%= t("vendor_management.purchase_orders_overview.card_collected_sub", percent: summary.invoice_total.to_f.positive? ? (summary.collected_total / summary.invoice_total * 100).round(1) : 0, count: summary.collected_count) %></div>
+    <% else %>
+      <div class="po-card-v">&mdash;</div>
+      <div class="po-card-s"><%= t("vendor_management.purchase_orders_overview.card_no_access") %></div>
+    <% end %>
+  </div>
+  <div class="po-card <%= tone %>">
+    <div class="po-card-k"><%= t("vendor_management.purchase_orders_overview.card_difference") %></div>
+    <% if summary.invoices_visible? %>
+      <div class="po-card-v"><%= qar.call(difference) %></div>
+      <div class="po-card-s"><%= t("vendor_management.purchase_orders_overview.card_difference_sub") %></div>
+    <% else %>
+      <div class="po-card-v">&mdash;</div>
+      <div class="po-card-s"><%= t("vendor_management.purchase_orders_overview.card_no_access") %></div>
+    <% end %>
+  </div>
+</div>
+<p class="po-cards-note">
+  <%= t("vendor_management.purchase_orders_overview.cards_note") %>
+  <% if summary.hidden_project_count.positive? && summary.invoices_visible? %>
+    <%= t("vendor_management.purchase_orders_overview.cards_hidden", shown: summary.invoice_project_count, total: summary.project_count) %>
+  <% end %>
+</p>

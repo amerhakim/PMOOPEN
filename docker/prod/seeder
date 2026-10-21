@@ -1,0 +1,32 @@
+#!/bin/bash -e
+
+OUTPUT=$(echo "\dt" | psql `echo $DATABASE_URL | cut -d? -f1` 2>&1)
+
+# A new database: build the upstream schema, seed the base data (roles, types, statuses, workflows), and only then apply
+# the PMO migrations, which adjust that base data. (20260805122307 is the last upstream migration; the PMO ones come after it.)
+if ! echo "$OUTPUT" | grep -q schema_migrations; then
+	echo "Initialising database"
+	bundle exec rake db:migrate VERSION=20260805122307
+	echo "Executing base database seed..."
+	# rake db:seed refuses to run while migrations are pending, hence the runner
+	OPENPROJECT_DISABLE__MIGRATIONS__CHECK=true bundle exec rails runner docker/prod/seed-pmo.rb
+fi
+
+echo "Executing database migrations..."
+bundle exec rake db:migrate
+
+echo "Executing database seed..."
+bundle exec rails runner docker/prod/seed-pmo.rb
+SEED_STATUS=$?
+if [ $SEED_STATUS -ne 0 ]; then
+	echo "Database seed failed with status $SEED_STATUS"
+	exit $SEED_STATUS
+fi
+
+if [ "$1" = "--set" ]; then
+	shift
+	echo "Update application settings..."
+	bundle exec rake setting:set["$@"]
+fi
+
+exit 0

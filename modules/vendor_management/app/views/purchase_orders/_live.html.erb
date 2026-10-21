@@ -1,0 +1,136 @@
+<%# Live editing for every page of the module. Parts of a page marked data-vm-live="name" are refreshed in place:
+    a form (or a Turbo delete link) inside one is sent in the background and the marked parts are swapped with the
+    new ones, so nothing reloads and every figure follows at once. Scripts of a page stay outside the marked parts. %>
+<%= javascript_tag nonce: true do %>
+  (function () {
+    if (window.__vmLive) return;
+    window.__vmLive = true;
+    var SEL = "[data-vm-live]";
+
+    function csrf() { var m = document.querySelector('meta[name="csrf-token"]'); return m && m.content; }
+    function parse(text) { return new DOMParser().parseFromString(text, "text/html"); }
+
+    // what the person has open or typed, so a refresh does not undo it
+    function snapshot(skip) {
+      var s = { open: {}, toggles: {}, values: {} };
+      document.querySelectorAll(SEL + " details[id]").forEach(function (d) { s.open[d.id] = d.open; });
+      document.querySelectorAll(SEL + " [data-po-toggle]").forEach(function (t) {
+        var id = t.getAttribute("data-po-toggle"), body = document.getElementById(id);
+        s.toggles[id] = { expanded: t.getAttribute("aria-expanded"), hidden: body ? body.hidden : null };
+      });
+      document.querySelectorAll(SEL + " input[id], " + SEL + " select[id], " + SEL + " textarea[id]").forEach(function (el) {
+        if (["file", "hidden", "checkbox", "radio", "submit", "button"].indexOf(el.type) > -1 || (skip && skip.contains(el))) return;
+        var original = el.tagName === "SELECT" ? ((Array.prototype.find.call(el.options, function (o) { return o.defaultSelected; }) || el.options[0] || {}).value) : el.defaultValue;
+        if (el.value && el.value !== original) s.values[el.id] = el.value;
+      });
+      return s;
+    }
+    function restore(s) {
+      Object.keys(s.open).forEach(function (id) { var d = document.getElementById(id); if (d) d.open = s.open[id]; });
+      Object.keys(s.toggles).forEach(function (id) {
+        var t = document.querySelector('[data-po-toggle="' + id + '"]'), body = document.getElementById(id);
+        if (t && s.toggles[id].expanded !== null) t.setAttribute("aria-expanded", s.toggles[id].expanded);
+        if (body && s.toggles[id].hidden !== null) body.hidden = s.toggles[id].hidden;
+      });
+      Object.keys(s.values).forEach(function (id) { var el = document.getElementById(id); if (el) el.value = s.values[id]; });
+    }
+
+    // swap every marked part; false when the new page does not have one of them
+    function swap(doc) {
+      var all = true;
+      document.querySelectorAll(SEL).forEach(function (cur) {
+        var fresh = doc.querySelector('[data-vm-live="' + cur.getAttribute("data-vm-live") + '"]');
+        if (!fresh) { all = false; return; }
+        fresh.querySelectorAll("script").forEach(function (s) { s.remove(); });
+        cur.innerHTML = fresh.innerHTML;
+      });
+      return all;
+    }
+    function showFlash(doc) {
+      var fresh = doc.getElementById("primerized-flash-messages"), here = document.getElementById("primerized-flash-messages");
+      if (fresh && here) here.innerHTML = fresh.innerHTML;
+    }
+
+    function send(url, body, busyRow, form) {
+      var controls = form ? Array.prototype.slice.call(form.querySelectorAll("button, input[type=submit]")) : [];
+      if (busyRow) busyRow.style.opacity = ".35";
+      controls.forEach(function (c) { c.disabled = true; });
+      var headers = { "X-Requested-With": "XMLHttpRequest", "Accept": "text/html" };
+      fetch(url, { method: "POST", body: body, credentials: "same-origin", headers: headers })
+        .then(function (r) { return r.text().then(function (text) { return { r: r, text: text }; }); })
+        .then(function (x) {
+          var final = new URL(x.r.url, window.location.href), doc = parse(x.text);
+          if (x.r.redirected && final.pathname !== window.location.pathname) { window.location.assign(x.r.url); return; }
+          var snap = snapshot(form);
+          var next = Promise.resolve(doc);
+          // sent back to the same page without the filters in its address: ask for the page as it is now
+          if (x.r.redirected && final.search !== window.location.search) {
+            next = fetch(window.location.href, { credentials: "same-origin", headers: headers }).then(function (r2) { return r2.text(); }).then(parse);
+          }
+          return next.then(function (page) {
+            if (!swap(page)) { window.location.reload(); return; }
+            restore(snap);
+            showFlash(doc);
+            document.dispatchEvent(new CustomEvent("vm:swapped"));
+          });
+        })
+        .catch(function () { window.location.reload(); });
+    }
+
+    document.addEventListener("submit", function (e) {
+      var form = e.target;
+      if (e.defaultPrevented || !form.closest || !form.closest(SEL) || form.hasAttribute("data-vm-nolive")) return;
+      if ((form.getAttribute("method") || "get").toLowerCase() !== "post") return;
+      e.preventDefault();
+      var body;
+      try { body = new FormData(form, e.submitter || undefined); } catch (err) { body = new FormData(form); }
+      send(form.action, body, form.closest("tr, li"), form);
+    });
+
+    // Turbo delete links (row actions of the lists)
+    window.addEventListener("click", function (e) {
+      var a = e.target.closest && e.target.closest("a[data-turbo-method]");
+      if (!a || !a.closest(SEL) || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      var question = a.getAttribute("data-turbo-confirm");
+      if (question && !window.confirm(question)) return;
+      var body = new FormData();
+      body.append("_method", a.getAttribute("data-turbo-method"));
+      body.append("authenticity_token", csrf());
+      send(a.href, body, a.closest("tr, li"), null);
+    }, true);
+
+    // delivery boxes save as they are ticked
+    document.addEventListener("change", function (e) {
+      var box = e.target;
+      if (box.matches && box.matches('input[type=checkbox][form="line_items_delivery_form"]')) {
+        var f = document.getElementById("line_items_delivery_form");
+        if (f) f.requestSubmit();
+        return;
+      }
+      var zoneInput = box.closest && box.closest("[data-po-dropzone] input[type=file]");
+      if (zoneInput && zoneInput.files.length && zoneInput.form) zoneInput.form.requestSubmit();
+    });
+
+    // drag and drop of files onto an upload area
+    ["dragenter", "dragover"].forEach(function (ev) {
+      document.addEventListener(ev, function (e) {
+        var zone = e.target.closest && e.target.closest("[data-po-dropzone]");
+        if (zone) { e.preventDefault(); zone.classList.add("over"); }
+      });
+    });
+    ["dragleave", "drop"].forEach(function (ev) {
+      document.addEventListener(ev, function (e) {
+        var zone = e.target.closest && e.target.closest("[data-po-dropzone]");
+        if (!zone) return;
+        e.preventDefault();
+        zone.classList.remove("over");
+        if (ev === "drop" && e.dataTransfer && e.dataTransfer.files.length) {
+          var input = zone.querySelector("input[type=file]");
+          if (input && input.form) { input.files = e.dataTransfer.files; input.form.requestSubmit(); }
+        }
+      });
+    });
+  })();
+<% end %>

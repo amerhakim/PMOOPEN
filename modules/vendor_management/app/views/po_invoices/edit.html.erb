@@ -1,0 +1,20 @@
+<% html_title t("vendor_management.po_invoices.edit_title") %>
+<%= render(Primer::OpenProject::PageHeader.new) do |header|
+      header.with_title { t("vendor_management.po_invoices.edit_title") }
+      header.with_breadcrumbs([{ href: projects_edit_vendor_management_purchase_order_path(@project, @invoice.purchase_order), text: @invoice.purchase_order.po_number }, @invoice.invoice_no])
+    end %>
+<% if @invoice.errors.any? %><div class="flash error"><%= @invoice.errors.full_messages.to_sentence %></div><% end %>
+<%= form_with model: @invoice, url: projects_vendor_management_po_invoice_path(@project, @invoice), method: :patch, scope: "po_invoice", local: true, data: { turbo: false } do |f| %>
+  <input type="hidden" name="return_to" value="<%= params[:return_to] %>">
+  <div class="form--field"><label class="form--label" for="po_invoice_invoice_no"><%= t("vendor_management.po_invoices.col_no") %> *</label><div class="form--field-container"><%= f.text_field :invoice_no, required: true %></div></div>
+  <div class="form--field"><label class="form--label" for="po_invoice_invoice_date"><%= t("vendor_management.po_invoices.col_date") %></label><div class="form--field-container"><%= f.date_field :invoice_date %></div></div>
+  <div class="form--field"><label class="form--label" for="po_invoice_due_date"><%= t("vendor_management.po_invoices.col_due") %></label><div class="form--field-container"><%= f.date_field :due_date %></div></div>
+  <div class="form--field"><label class="form--label" for="po_invoice_amount"><%= t("vendor_management.payments.amount") %> (<%= @invoice.purchase_order.currency %>)</label><div class="form--field-container"><%= f.text_field :amount %></div></div>
+  <div class="form--field"><label class="form--label" for="po_invoice_installment_id"><%= t("vendor_management.po_invoices.schedule_line") %></label><div class="form--field-container">
+    <%= f.select :installment_id, [[t("vendor_management.po_invoices.no_schedule_line"), ""]] + @invoice.purchase_order.po_installments.map { |i| ["#{i.description.to_s.truncate(50)}#{" · #{i.amount}" if i.amount}", i.id] } %></div></div>
+  <div class="form--field"><label class="form--label" for="po_invoice_notes"><%= t("vendor_management.po_invoices.notes") %></label><div class="form--field-container"><%= f.text_area :notes, rows: 3 %></div></div>
+  <div class="form--actions">
+    <%= f.submit t("vendor_management.po_invoices.save"), class: "button -highlight" %>
+    <%= link_to t("vendor_management.po_ai.cancel"), projects_edit_vendor_management_purchase_order_path(@project, @invoice.purchase_order, anchor: "po-invoices"), class: "button" %>
+  </div>
+<% end %>
