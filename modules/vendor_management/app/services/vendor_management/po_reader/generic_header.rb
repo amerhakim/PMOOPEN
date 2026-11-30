@@ -20,7 +20,8 @@ module VendorManagement
       DATE_LABELS = /(?:quote\s*created\s*date|quote\s*distribution\s*date|issue\s*date|order\s*date|quote\s*date|created\s*date|date\s*of\s*issue|date)/i
       VENDOR_LABELS = /\A(?:issued\s*by|supplier(?:\s*name)?|vendor(?:\s*name)?|seller|sold\s*by)\s*:?\z/i
       CUSTOMER_LABELS = /\A(?:customer(?:\s*name)?|end\s*user|end\s*customer|client)\s*:?\z/i
-      TOTAL = /(?:grand\s*total|net\s*total|total\s*(?:price|amount|value)|total)\s*(?:in\s+[A-Z]{3})?\s*[:-]?\s*(?:[A-Z]{3}\s*)?(\d[\d,]*\.\d{2})/i
+      TOTAL = /(?:grand\s*total|net\s*total|total\s*(?:price|amount|value)|total)\s*(?:in\s+[A-Z]{3})?\s*[:-]?\s*(?:[A-Z]{3}\s*|[$€£]\s*)?(\d[\d,]*\.\d{2})/i
+      GRAND_TOTAL = /grand\s*total\s*(?:in\s+[A-Z]{3})?\s*[:-]?\s*(?:[A-Z]{3}\s*|[$€£]\s*)?(\d[\d,]*\.\d{2})/i
 
       def initialize(text)
         @text = text.to_s.tr("\f", "\n")
@@ -32,7 +33,7 @@ module VendorManagement
           "po_number" => po_number,
           "issue_date_text" => issue_date,
           "currency" => currency,
-          "supplier_name" => labelled_value(VENDOR_LABELS) || company_at_top,
+          "supplier_name" => labelled_value(VENDOR_LABELS) || company_at_top || company_alone_on_a_line,
           "end_user_name" => customer,
           "total_value" => total,
           "payment_terms" => payment_terms,
@@ -87,7 +88,7 @@ module VendorManagement
         line.to_enum(:scan, /\S+(?: \S+)*/).map { [Regexp.last_match[0], Regexp.last_match.begin(0)] }
       end
 
-      COMPANY = /\b(?:LLC|L\.L\.C\.?|W\.L\.L\.?|Ltd\.?|Limited|Co\.?|Company|Trading|Inc\.?|FZE|FZ-?LLC|FZCO|Corporation|Corp\.?)(?:\s|\z)/i
+      COMPANY = /\b(?:LLC|L\.L\.C\.?|W\.L\.L\.?|Ltd\.?|Limited|Co\.?|Company|Trading|Inc\.?|FZE|FZ-?LLC|FZCO|DMCC|Corporation|Corp\.?)(?:\s|\z)/i
 
       # Quotes usually print the issuing company in the top left corner, with no label.
       def company_at_top
@@ -97,6 +98,18 @@ module VendorManagement
           next if first[0].match?(/datamation|\bQDS\b/i)
 
           return clean(first[0])
+        end
+        nil
+      end
+
+      # some quotes print the issuing company alone on a line at the bottom (footer or signature)
+      def company_alone_on_a_line
+        @lines.reverse_each do |line|
+          text = line.strip
+          next unless text.length.between?(5, 45) && text.split.size <= 5 && text.match?(COMPANY)
+          next if text.match?(/datamation|\bQDS\b|[,:@]/)
+
+          return clean(text)
         end
         nil
       end
@@ -116,7 +129,11 @@ module VendorManagement
         nil
       end
 
+      # the printed grand total wins: after a discount it is smaller than the net total above it
       def total
+        grand = @text.scan(GRAND_TOTAL).flatten.filter_map { |v| Numbers.money(v) }
+        return grand.max if grand.any?
+
         found = @text.scan(TOTAL).flatten.map { |v| Numbers.money(v) }.compact
         found.max
       end

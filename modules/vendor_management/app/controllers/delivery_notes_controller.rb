@@ -1,4 +1,6 @@
 class DeliveryNotesController < ApplicationController
+  include FileDelivery
+
   before_action :find_project
   before_action :authorize
   before_action :find_note, only: %i[download destroy]
@@ -44,8 +46,7 @@ class DeliveryNotesController < ApplicationController
   end
 
   def download
-    send_data @note.data, filename: @note.filename, type: @note.content_type.presence || "application/octet-stream",
-                          disposition: "attachment"
+    send_stored_file(@note.data, @note.filename, @note.content_type)
   end
 
   def destroy

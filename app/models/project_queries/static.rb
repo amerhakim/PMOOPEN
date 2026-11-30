@@ -33,6 +33,7 @@ class ProjectQueries::Static
   MY = "my"
   FAVORITED = "favorited"
   ARCHIVED = "archived"
+  COMPLETED = "completed"
   ON_TRACK = "on_track"
   OFF_TRACK = "off_track"
   AT_RISK = "at_risk"
@@ -59,6 +60,8 @@ class ProjectQueries::Static
         static_query_favorited
       when FAVORITED_PORTFOLIOS
         static_query_favorited_portfolios
+      when COMPLETED
+        static_query_completed
       when ARCHIVED
         static_query_archived
       when ARCHIVED_PORTFOLIOS
@@ -74,8 +77,18 @@ class ProjectQueries::Static
 
     private
 
+    # Projects that are finished have a list of their own (see static_query_completed): they are not part of this one.
+    # A project without a status stays here ("is not Completed" also holds for an empty status).
     def static_query_active
-      static_query("active", "=", OpenProject::Database::DB_VALUE_TRUE, name: :"projects.lists.active")
+      static_query("active", "=", OpenProject::Database::DB_VALUE_TRUE, name: :"projects.lists.active") do |query|
+        query.where("project_status_code", "!", Project.status_codes[:finished])
+      end
+    end
+
+    def static_query_completed
+      static_query("active", "=", OpenProject::Database::DB_VALUE_TRUE, name: :"projects.lists.completed") do |query|
+        query.where("project_status_code", "=", Project.status_codes[:finished])
+      end
     end
 
     def static_query_active_portfolios
@@ -126,6 +139,7 @@ class ProjectQueries::Static
         query.order("lft" => "asc")
         query.select(*Setting.enabled_projects_columns, add_not_existing: false)
         query.where(field, operator, value)
+        yield query if block_given?
 
         # This method is used to create static queries, so assume clean state after building
         query.clear_changes_information

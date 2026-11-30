@@ -16,18 +16,24 @@ module VendorManagement
       UNIT = /\A(unit\s*(price|cost|rate)|net\s*(unit\s*)?price|offering|bd\s*net|rate|price)\z/i
       LIST = /\Alist\s*pr/i
       OPTION = /\Aopt(ion)?\z/i
-      TOTAL = /\A(total(\s*(price|amount|value|cost))?|amount|line\s*total|extended(\s*price)?|net\s*total)\z/i
+      TOTAL = /\A(total(\s*(price|amount|amt|value|cost))?|amount|line\s*total|extended(\s*price)?|ext\.?(\s*(price|amount|amt|total|cost))?|net\s*total)\z/i
 
       STOP = /special\s+terms|terms\s+(and|&)\s+conditions|grand\s*total|(sub\s*)?total\s*(price|amount|value)?\s*(in\s+[a-z]{3})?\s*[:.]?\s*([a-z]{3}\s*)?\d|amount\s+in\s+words|payment\s+terms?\s*[:.]/i
       SKU = /\A(?=.*[0-9-])[A-Z0-9][A-Z0-9\-_.\/#]{2,}\z/i
       NUMBER = /\A\(?\d[\d,]*(\.\d+)?\)?\z/
 
+      # what was left out because it sat under an "Optional" heading (the supplier's extras, not part of the order)
+      attr_reader :optional_skipped
+
       def initialize(text)
         @lines = text.to_s.tr("\f", "\n").lines.map(&:chomp)
+        @optional_skipped = []
       end
 
       # => array of line hashes ("section", "part_no", "description", "quantity", "unit_price", "line_total")
       def call
+        @optional_skipped = []
+        @optional_mode = false
         rows = collect_rows
         lines = rows.filter_map { |row| to_line(row) }
         keep_package_only(lines)
@@ -98,6 +104,9 @@ module VendorManagement
         []
         pending = []
         @lines.each_with_index do |line, i|
+          # a bare "Optional" heading: the items table that follows is the supplier's list of extras
+          (@optional_mode = true; next) if line.strip.match?(/\Aoptional\z/i)
+
           if header?(line)
             columns = columns_for(i)
             @roles = columns.map(&:group).select { |g| %i[qty list unit total].include?(g) }
@@ -107,11 +116,15 @@ module VendorManagement
 
           if line.match?(STOP)
             columns = nil
+            @optional_mode = false
             next
           end
           next if line.strip.empty?
-
           assigned = assign(cells(line), columns)
+          if @optional_mode
+            @optional_skipped << (assigned[:part].first.presence || assigned[:desc].first.to_s.truncate(40)) if anchor_line?(assigned)
+            next
+          end
           last = rows.last
           near = last && i - last[:index] <= 2
           if anchor_line?(assigned)
@@ -135,6 +148,20 @@ module VendorManagement
         rows
       end
 
+      # the id of the block of lines (blank lines separate blocks) each line sits in
+      def block_ids
+        id = 0
+        @lines.map do |line|
+          id += 1 if line.strip.empty?
+          id
+        end
+      end
+
+      # a few plain words, no figures or sentence punctuation: a heading, not a description
+      def heading_like?(text)
+        text.split.size <= 8 && !text.match?(/[\d.,;:()]/)
+      end
+
       def wrapped_part?(row, text)
         previous = row[:fields][:part].first.to_s
         text.match?(/\A[A-Za-z0-9\-_.\/]+\z/) && (previous.end_with?("-") || !previous.match?(SKU))
@@ -144,7 +171,17 @@ module VendorManagement
       # description on its own line (the usual layout); with text centred in tall cells
       # (the row's own line has none) it goes to the nearer row.
       def attach_descriptions(rows, pending)
+        blocks = block_ids
+        rows_by_block = rows.group_by { |r| blocks[r[:index]] }
         pending.each do |p|
+          same = rows_by_block[blocks[p[:index]]]
+          if same.nil?
+            next if heading_like?(p[:text])
+          elsif same.size == 1
+            same.first[:extra] << p
+            next
+          end
+
           before = rows.reverse.find { |r| r[:index] < p[:index] }
           after = rows.find { |r| r[:index] > p[:index] }
           row =
@@ -161,7 +198,7 @@ module VendorManagement
       end
 
       YEAR = /\A(19|20)\d{2}\z/ # the year of a date wrapped onto its own line, not a quantity
-      NUM_CELL = /\A(?:(?:QAR|USD|SAR|OMR|EUR|AED|GBP|KWD|BHD)\s*|[$€£]\s*)?(-?\(?\d[\d,]*(?:\.\d+)?\)?)(?:\s+(?:BD\s*Net|net|each|ea|usd|qar|sar|omr)\b.*)?\z/i
+      NUM_CELL = /\A(?:(?:QAR|USD|SAR|OMR|EUR|AED|GBP|KWD|BHD)\s*|[$€£]\s*)?(-?\(\d[\d,]*(?:\.\d+)?\)|-?\d[\d,]*(?:\.\d+)?)(?:\s+(?:BD\s*Net|net|each|ea|usd|qar|sar|omr)\b.*)?\z/i
 
       # Text goes by column position (with some slack: the text layout drifts);
       # numbers are kept in reading order and given their roles in to_line.
@@ -173,10 +210,25 @@ module VendorManagement
           else
             col = columns.select { |x| x.start - lead(x, columns) <= c.start }.max_by(&:start) || columns.first
             text = col&.group == :part ? c.text.sub(/\A\d{1,3}\s+(?=\S)/, "") : c.text # "10 SFP-..." -> the serial number is not part of the code
-            out[col.group] << text if col
+            if col&.group == :part && (split = split_part_text(text))
+              out[:part] << split[0] if split[0]
+              out[:desc] << split[1]
+            elsif col
+              out[col.group] << text
+            end
           end
         end
         out
+      end
+
+      # A cell in the code column that is really a description: the code followed by the start of its description with
+      # just one space between ("QSFP28-BD-RX-XCVR 850nm/900nm. Host FEC ..."), or description text that sits under the
+      # code column. A code is short, so only long text with several words is touched: => [code or nil, description]
+      def split_part_text(text)
+        words = text.split
+        return nil if words.size < 2 || text.length <= 30 # a short cell is a code, even one with spaces ("SH and H - Acme")
+
+        words.first.match?(SKU) ? [words.first, words.drop(1).join(" ")] : [nil, text]
       end
 
       # how far left of its title a column's text may start: a third of the gap to the

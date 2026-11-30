@@ -1,0 +1,85 @@
+<% html_title t("label_project_dates") %>
+<style>
+  .pdx { max-width: 760px; }
+  .pdx h2 { margin: 0 0 4px; }
+  .pdx .lead { color: #57606a; margin: 0 0 18px; }
+  .pdx .side { border: 1px solid #e3e7ee; border-radius: 12px; padding: 16px 18px; margin: 0 0 14px; background: #fff; }
+  .pdx .side h3 { margin: 0 0 10px; font-size: 15px; }
+  .pdx .modes { display: flex; gap: 22px; margin: 0 0 10px; font-size: 14px; }
+  .pdx .modes label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .pdx .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .pdx input[type=date] { width: 190px; }
+  .pdx select { min-width: 300px; }
+  .pdx .lock { display: none; align-items: center; gap: 6px; margin-top: 8px; color: #57606a; font-size: 13px; }
+  .pdx .month { color: #57606a; font-size: 13px; margin-left: 4px; }
+  .pdx .errs { color: #cf222e; margin: 0 0 12px; }
+  .pdx .actions { margin-top: 14px; }
+</style>
+
+<div class="pdx">
+  <h2><%= t("label_project_dates") %></h2>
+  <p class="lead"><%= t("project_dates.intro") %></p>
+
+  <% if @dates.errors.any? %>
+    <div class="errs" role="alert"><%= @dates.errors.full_messages.to_sentence %></div>
+  <% end %>
+
+  <%= form_with scope: :project_date, url: projects_project_dates_update_path(@project), method: :patch, local: true,
+                data: { turbo: false } do %>
+    <% %w[start end].each do |side| %>
+      <% milestone_id = @dates.public_send("#{side}_milestone_id") %>
+      <% by_milestone = milestone_id.present? %>
+      <% dom = "pd-#{side}" %>
+      <div class="side" id="<%= dom %>">
+        <h3><%= t("project_dates.#{side}") %></h3>
+        <div class="modes">
+          <label><input type="radio" name="project_date[<%= side %>_mode]" value="date" <%= "checked" unless by_milestone %> <%= "disabled" unless @can_edit %>> <%= t("project_dates.pick_date") %></label>
+          <label><input type="radio" name="project_date[<%= side %>_mode]" value="milestone" <%= "checked" if by_milestone %> <%= "disabled" if !@can_edit || (@milestones.none? && !by_milestone) %>> <%= t("project_dates.from_milestone") %></label>
+        </div>
+        <div class="row">
+          <input type="date" name="project_date[<%= side %>_date]" value="<%= @dates.public_send("#{side}_on")&.iso8601 %>" <%= "disabled" unless @can_edit %> data-role="date">
+          <select name="project_date[<%= side %>_milestone_id]" data-role="milestone" <%= "disabled" unless @can_edit %>>
+            <option value=""><%= t("project_dates.choose_milestone") %></option>
+            <% @milestones.each do |milestone| %>
+              <option value="<%= milestone.id %>" data-date="<%= milestone.due_date.iso8601 %>" <%= "selected" if milestone.id == milestone_id %>>
+                <%= milestone.subject %> (<%= milestone.due_date.iso8601 %>)
+              </option>
+            <% end %>
+          </select>
+        </div>
+        <div class="lock" data-role="lock"><%= t("project_dates.follows_milestone") %></div>
+      </div>
+    <% end %>
+    <% if @can_edit %>
+      <div class="actions"><%= submit_tag t("project_dates.save"), class: "button -primary" %></div>
+    <% end %>
+  <% end %>
+</div>
+
+<%= javascript_tag nonce: true do %>
+  (function () {
+    ["start", "end"].forEach(function (side) {
+      var box = document.getElementById("pd-" + side);
+      if (!box) return;
+      var radios = box.querySelectorAll("input[type=radio]");
+      var date = box.querySelector("[data-role=date]");
+      var select = box.querySelector("[data-role=milestone]");
+      var lock = box.querySelector("[data-role=lock]");
+      var editable = !date.hasAttribute("data-readonly");
+      function mode() { var r = box.querySelector("input[type=radio]:checked"); return r ? r.value : "date"; }
+      function update() {
+        var byMilestone = mode() === "milestone";
+        select.style.display = byMilestone ? "" : "none";
+        lock.style.display = byMilestone ? "flex" : "none";
+        date.readOnly = byMilestone;
+        if (byMilestone) {
+          var chosen = select.options[select.selectedIndex];
+          date.value = chosen && chosen.getAttribute("data-date") ? chosen.getAttribute("data-date") : "";
+        }
+      }
+      Array.prototype.forEach.call(radios, function (r) { r.addEventListener("change", update); });
+      select.addEventListener("change", update);
+      update();
+    });
+  })();
+<% end %>

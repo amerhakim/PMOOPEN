@@ -17,7 +17,7 @@ module VendorManagement
         - installments: how the SUPPLIER is paid, from "Payment Terms". One entry per payment:
           {"description": "", "percent": null, "amount": null, "days_after_po": null}. Use percent for percentages ("10% On Signing" -> 10),
           amount for amounts, days_after_po for "N days". "60 Days Credit" -> one entry percent 100, days_after_po 60.
-          "Annual Payment for 3 Years (QAR 1,084,599.41)" -> 3 entries with that amount each. No payment information -> [].
+          "Annual Payment for 3 Years (QAR 1,000,000.17)" -> 3 entries with that amount each. No payment information -> [].
         TEXT:
         %<text>s
       PROMPT
@@ -155,6 +155,13 @@ module VendorManagement
         parsed_sum = @parsed_lines.sum { |l| l["line_total"].to_f }
         repaired_sum = @parsed_lines.sum { |l| line_value(l) }
         net = net_target(total)
+        # "Special Discount ($15,000.00)" printed between the net total and the grand total: the items less that
+        # discount are the grand total, so the discount goes in as a negative line (see choose_lines)
+        discount = printed_discount
+        if @parsed_lines.any? && total && discount && !close?(parsed_sum, total) && close?(parsed_sum - discount, total)
+          return @parsed_lines + [{ "section" => nil, "part_no" => nil, "description" => "Discount (as printed in the document)",
+                                    "quantity" => 1, "unit_price" => -discount, "line_total" => -discount }]
+        end
         if @parsed_lines.any?
           sums = [parsed_sum, repaired_sum]
           if total.nil? || sums.any? { |x| close?(x, total) }
@@ -277,6 +284,11 @@ module VendorManagement
                                                                                                   vat[:amount])}); the purchase order is entered without VAT (#{format(
                                                                                                     '%.2f', net
                                                                                                   )})."
+      end
+
+      def printed_discount
+        m = @text.match(/discount[^\d\n]{0,30}?\(?\s*[$€£]?\s*\(?([\d,]*\d\.\d{2})\)?/i)
+        m && Numbers.money(m[1])
       end
 
       def subtotal_figure

@@ -193,7 +193,9 @@ class ProjectsController < ApplicationController
   def require_admin_or_active_project
     return authorize unless @project.archived?
 
-    render_403 message: :notice_not_authorized_archived_project unless current_user.admin?
+    return if current_user.admin? || Projects::ManagedArchived.manages?(current_user, @project)
+
+    render_403 message: :notice_not_authorized_archived_project
   end
 
   def find_project_including_archived

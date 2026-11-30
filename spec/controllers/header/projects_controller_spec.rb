@@ -64,6 +64,23 @@ RSpec.describe Header::ProjectsController do
       expect(assigns(:projects)).to include(parent_project, child_project, other_project)
     end
 
+    context "with a completed project" do
+      shared_let(:completed_project) { create(:project, name: "Delta Completed", status_code: :finished) }
+
+      before { create(:member, principal: current_user, project: completed_project, roles: [role]) }
+
+      it "does not offer it, and still offers the others" do
+        make_request
+        expect(assigns(:projects)).not_to include(completed_project)
+        expect(assigns(:projects)).to include(parent_project, other_project)
+      end
+
+      it "still shows it while the user is inside it, so the list tells where he is" do
+        get :index, params: { current_project_id: completed_project.id }
+        expect(assigns(:projects)).to include(completed_project)
+      end
+    end
+
     it "renders without layout" do
       make_request
       expect(response).to render_template(layout: false)

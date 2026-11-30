@@ -119,15 +119,25 @@ class PmoDashboardController < ApplicationController
   end
 
   # One project's card data, computed once per request (the same project
-  # appears in several tabs) and cached for a few minutes across requests.
+  # appears in several tabs) and cached for a few minutes across requests. The key carries today's date: the Expected %
+  # moves with the calendar, so a card cached before midnight must not be served after it.
   def summary_for(project)
     @summary_memo ||= {}
     @summary_memo[project.id] ||= begin
-      data = Rails.cache.fetch(["pmo-summary-v1", project.id, project.updated_at.to_i], expires_in: 5.minutes) do
+      data = Rails.cache.fetch(["pmo-summary-v3", Date.current.to_s, project.id, project.updated_at.to_i, payment_stamps[project.id]], expires_in: 5.minutes) do
         PmoDashboard::ProjectSummary.new(project).call.except(:project)
       end
       data.merge(project:)
     end
+  end
+
+  # A project's payments are edited without touching the project row, so the cached card of a project is keyed on the latest
+  # change and the number of its payments as well; one grouped query per request, not one per project.
+  def payment_stamps
+    @payment_stamps ||= PaymentTerms::Payment.joins(:contract_line)
+                                              .group("payment_terms_contract_lines.project_id")
+                                              .pluck(Arel.sql("payment_terms_contract_lines.project_id"), Arel.sql("MAX(payment_terms_payments.updated_at)"), Arel.sql("COUNT(*)"))
+                                              .to_h { |project_id, latest, count| [project_id, [latest&.to_i, count]] }
   end
 
   # Same lookup as PaymentTermsController#project_manager_members_by_project,
@@ -170,7 +180,7 @@ class PmoDashboardController < ApplicationController
       # mutually exclusive so they always add up to the total.
       active: projects.size - finished,
       archived: archived_projects.size,
-      on_track:, at_risk:, off_track:,
+      on_track:, at_risk:, off_track:, on_hold: count.call("on_hold"),
       finished:,
       none: count.call("none"),
       health_percent: rated.positive? ? (on_track * 100.0 / rated).round : nil,

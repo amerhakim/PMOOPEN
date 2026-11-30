@@ -31,6 +31,11 @@
 module ::WorkPackages
   class DefaultQueryGeneratorService
     DEFAULT_QUERY = :all_open
+    # The whole plan of a project, as it was planned (for an imported plan: as the MS Project file has it): every task
+    # whatever its status, in the file's order and outline, with its dates, progress and links. It is what a project's
+    # work packages page opens with (a list, no chart) and, with the chart on, what its Gantt chart opens with.
+    FULL_PLAN_QUERY = :full_plan
+    FULL_PLAN_COLUMNS = %w[id type subject status startDate dueDate duration percentageDone predecessors].freeze
     QUERY_OPTIONS = [
       DEFAULT_QUERY,
       :latest_activity,
@@ -56,6 +61,15 @@ module ::WorkPackages
       @project = with_project
     end
 
+    # The views the menu offers; a project's first one is its whole plan.
+    def query_options
+      project.present? ? [FULL_PLAN_QUERY, *QUERY_OPTIONS] : QUERY_OPTIONS
+    end
+
+    def default_query_key
+      project.present? ? FULL_PLAN_QUERY : DEFAULT_QUERY
+    end
+
     def call(query_key: DEFAULT_QUERY)
       return { work_package_default: true } if query_key == DEFAULT_QUERY
 
@@ -67,6 +81,20 @@ module ::WorkPackages
     end
 
     class << self
+      # No filter at all (done and cancelled tasks stay), the plan's own order with its outline, and a page big enough
+      # for the whole plan, so the list and the chart are never cut off after the first rows.
+      def full_plan_query
+        {
+          c: FULL_PLAN_COLUMNS,
+          f: [],
+          g: "",
+          hi: true,
+          t: "id:asc",
+          pp: Setting.apiv3_max_page_size,
+          tv: false
+        }
+      end
+
       def latest_activity_query
         DEFAULT_PARAMS.merge(
           {
@@ -142,6 +170,10 @@ module ::WorkPackages
 
       def assign_params(query_key, project)
         case query_key
+        when :full_plan
+          return if project.blank?
+
+          full_plan_query
         when :latest_activity
           latest_activity_query
         when :recently_created

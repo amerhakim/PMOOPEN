@@ -189,6 +189,8 @@ class Project < ApplicationRecord
   end
   scope :newest, -> { order(created_at: :desc) }
   scope :active, -> { where(active: true) }
+  # Projects whose status is not Completed (a project without a status is not completed either)
+  scope :not_completed, -> { where("projects.status_code IS NULL OR projects.status_code <> ?", status_codes[:finished]) }
   scope :archived, -> { where(active: false) }
   scope :with_member, ->(user = User.current) { where(id: user.memberships.select(:project_id)) }
   scope :without_member, ->(user = User.current) { where.not(id: user.memberships.select(:project_id)) }
@@ -205,7 +207,8 @@ class Project < ApplicationRecord
     off_track: 2,
     not_started: 3,
     finished: 4,
-    discontinued: 5
+    discontinued: 5,
+    on_hold: 6
   }
 
   def visible?(user = User.current)

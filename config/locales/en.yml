@@ -258,6 +258,7 @@ en:
           finished: "Finished"
           not_started: "Not started"
           off_track: "Off track"
+          on_hold: "On hold"
           on_track: "On track"
         status_explanation: "Status description"
         template: "Template"

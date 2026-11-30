@@ -18,8 +18,21 @@ Rails.application.routes.draw do
 
   get    "vendor_management/vendor_invoices", to: "vendor_invoices_overview#index",
                                               as: "vendor_management_vendor_invoices_overview"
+  get    "vendor_management/active_vendor_invoices",    to: "vendor_invoices_overview#active",
+                                                        as: "vendor_management_active_vendor_invoices_overview"
+  get    "vendor_management/completed_vendor_invoices", to: "vendor_invoices_overview#completed",
+                                                        as: "vendor_management_completed_vendor_invoices_overview"
+  get    "vendor_management/archived_vendor_invoices",  to: "vendor_invoices_overview#archived",
+                                                        as: "vendor_management_archived_vendor_invoices_overview"
   get    "vendor_management/my_purchase_orders",                  to: "purchase_orders_overview#mine",
                                                                   as: "vendor_management_my_purchase_orders_overview"
+  # the same page, for the projects that are running / completed (not archived yet) / archived
+  get    "vendor_management/active_purchase_orders",              to: "purchase_orders_overview#active",
+                                                                  as: "vendor_management_active_purchase_orders_overview"
+  get    "vendor_management/completed_purchase_orders",           to: "purchase_orders_overview#completed",
+                                                                  as: "vendor_management_completed_purchase_orders_overview"
+  get    "vendor_management/archived_purchase_orders",            to: "purchase_orders_overview#archived",
+                                                                  as: "vendor_management_archived_purchase_orders_overview"
   get    "vendor_management/purchase_orders",                     to: "purchase_orders_overview#index",
                                                                   as: "vendor_management_purchase_orders_overview"
   get    "vendor_management/purchase_orders/new",                 to: "purchase_orders_overview#new",
@@ -134,6 +147,15 @@ Rails.application.routes.draw do
                                                                       as: "vendor_management_delivery_note_download"
     delete "vendor_management/delivery_notes/:id",                    to: "delivery_notes#destroy",
                                                                       as: "vendor_management_delivery_note_destroy"
+
+    get    "vendor_management/customer_documents",                    to: "customer_documents#index",
+                                                                      as: "vendor_management_customer_documents"
+    post   "vendor_management/customer_documents",                    to: "customer_documents#create",
+                                                                      as: "vendor_management_customer_documents_create"
+    get    "vendor_management/customer_documents/:id/download",       to: "customer_documents#download",
+                                                                      as: "vendor_management_customer_document_download"
+    delete "vendor_management/customer_documents/:id",                to: "customer_documents#destroy",
+                                                                      as: "vendor_management_customer_document_destroy"
 
     post   "vendor_management/purchase_orders/:po_id/payments",       to: "purchase_orders#create_payment",
                                                                       as: "vendor_management_po_payments"

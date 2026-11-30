@@ -1,0 +1,45 @@
+<%=
+  render(Primer::OpenProject::SidePanel::Section.new(test_selector: "project-dates-sidebar")) do |section|
+    section.with_title { t("label_project_dates") }
+
+    safe_join([
+      tag.form(action: helpers.projects_project_dates_update_path(@project), method: "post", id: "pd-side-form", data: { turbo: "false" }) do
+        safe_join([
+          tag.input(type: "hidden", name: "_method", value: "patch"),
+          tag.input(type: "hidden", name: "authenticity_token", value: helpers.form_authenticity_token),
+          tag.input(type: "hidden", name: "return_to", value: "overview"),
+          *%w[start end].map do |side|
+            milestone_id = dates.public_send("#{side}_milestone_id")
+            by_milestone = milestone_id.present?
+            tag.div(data: { side: side }, style: "margin: 0 0 14px;") do
+              safe_join([
+                tag.div(t("project_dates.#{side}"), style: "font-weight: 600; margin: 0 0 4px;"),
+                tag.div(style: "display: flex; gap: 14px; margin: 0 0 6px; font-size: 12px;") do
+                  safe_join([
+                    tag.label(style: "display: flex; align-items: center; gap: 4px;") do
+                      safe_join([tag.input(type: "radio", name: "project_date[#{side}_mode]", value: "date", checked: !by_milestone, disabled: !can_edit?), t("project_dates.mode_date")])
+                    end,
+                    tag.label(style: "display: flex; align-items: center; gap: 4px;") do
+                      safe_join([tag.input(type: "radio", name: "project_date[#{side}_mode]", value: "milestone", checked: by_milestone,
+                                           disabled: !can_edit? || (milestones.none? && !by_milestone)), t("project_dates.mode_milestone")])
+                    end
+                  ])
+                end,
+                tag.input(type: "date", name: "project_date[#{side}_date]", value: dates.public_send("#{side}_on")&.iso8601, disabled: !can_edit?,
+                          class: "FormControl-input", data: { role: "date" }, style: "width: 100%; margin: 0 0 6px;"),
+                tag.select(name: "project_date[#{side}_milestone_id]", disabled: !can_edit?, class: "FormControl-select", data: { role: "milestone" },
+                           style: "width: 100%; margin: 0 0 4px;") do
+                  safe_join([tag.option(t("project_dates.choose_milestone"), value: "")] +
+                            milestones.map { |m| tag.option("#{m.subject} (#{m.due_date.iso8601})", value: m.id, selected: m.id == milestone_id, data: { date: m.due_date.iso8601 }) })
+                end,
+                tag.div(t("project_dates.follows_milestone"), data: { role: "lock" }, style: "display: none; color: var(--fgColor-muted, #57606a); font-size: 12px;")
+              ])
+            end
+          end,
+          (tag.button(t("project_dates.save"), type: "submit", class: "button -primary", data: { role: "save" }, disabled: true) if can_edit?)
+        ].compact)
+      end,
+      helpers.javascript_tag(script, nonce: true)
+    ])
+  end
+%>

@@ -30,11 +30,17 @@
 
 module Projects
   class UnarchiveContract < ::BaseContract
-    include RequiresAdminGuard
-
+    validate :validate_admin_or_manager
     validate :validate_all_ancestors_active
 
     protected
+
+    # an active administrator, or the project manager of this archived project (see Projects::ManagedArchived)
+    def validate_admin_or_manager
+      return if user.active? && (user.admin? || Projects::ManagedArchived.manages?(user, model))
+
+      errors.add :base, :error_unauthorized
+    end
 
     def validate_all_ancestors_active
       if model.ancestors.any?(&:archived?)

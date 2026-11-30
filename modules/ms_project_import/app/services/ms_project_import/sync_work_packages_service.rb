@@ -89,6 +89,8 @@ module MsProjectImport
       wp = creator.build_work_package(task, @wp_by_uid)
       return unless wp&.persisted?
 
+      creator.apply_duration(wp, task)
+
       @wp_by_uid[task[:unique_id]] = wp
       @result.added += 1
       @result.changed_ids << wp.id
@@ -112,11 +114,19 @@ module MsProjectImport
         parent = @wp_by_uid[new_values[:parent_uid]]
         attrs[:parent] = parent unless parent == wp
       end
-      return if attrs.empty?
+      duration_changed = old_task.nil? || creator.duration_days_for(old_task) != creator.duration_days_for(task)
+      if attrs.empty?
+        if duration_changed && creator.apply_duration(wp, task)
+          @result.updated += 1
+          @result.changed_ids << wp.id
+        end
+        return
+      end
 
       call = WorkPackages::UpdateService.new(user: acting_user, model: wp.reload)
                                         .call(**attrs, schedule_manually: true, ignore_non_working_days: true, send_notifications: false)
       if call.success?
+        creator.apply_duration(wp, task)
         @result.updated += 1
         @result.changed_ids << wp.id
       else

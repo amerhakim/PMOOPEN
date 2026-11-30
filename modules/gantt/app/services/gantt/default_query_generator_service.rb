@@ -29,7 +29,14 @@
 module ::Gantt
   class DefaultQueryGeneratorService
     DEFAULT_QUERY = :all_open
+    # The whole plan of a project (see WorkPackages::DefaultQueryGeneratorService), what its Gantt chart opens with.
+    FULL_PLAN_QUERY = ::WorkPackages::DefaultQueryGeneratorService::FULL_PLAN_QUERY
     QUERY_OPTIONS = [
+      DEFAULT_QUERY,
+      :milestones
+    ].freeze
+    PROJECT_QUERY_OPTIONS = [
+      FULL_PLAN_QUERY,
       DEFAULT_QUERY,
       :milestones
     ].freeze
@@ -52,9 +59,20 @@ module ::Gantt
       @project = with_project
     end
 
-    def call(query_key: DEFAULT_QUERY)
+    # The views the Gantt chart menu offers; a project's first one is its whole plan.
+    def query_options
+      project.present? ? PROJECT_QUERY_OPTIONS : QUERY_OPTIONS
+    end
+
+    def default_query_key
+      project.present? ? FULL_PLAN_QUERY : DEFAULT_QUERY
+    end
+
+    def call(query_key: default_query_key)
       params =
         case query_key
+        when FULL_PLAN_QUERY
+          self.class.full_plan_query(@project)
         when DEFAULT_QUERY
           self.class.all_open_query(@project)
         when :milestones
@@ -73,6 +91,14 @@ module ::Gantt
         default_with_filter["f"] = [{ "n" => "status", "o" => "o", "v" => [] }]
 
         default_with_filter
+      end
+
+      # No filter at all (done and cancelled tasks stay), the plan's own order with its outline, and a page big enough
+      # to hold the whole plan, so the chart is never cut off after the first rows.
+      def full_plan_query(_project)
+        timeline = JSON.parse(DEFAULT_PARAMS).slice("tll", "tzl", "tv")
+
+        JSON.parse(::WorkPackages::DefaultQueryGeneratorService.full_plan_query.to_json).merge(timeline)
       end
 
       def milestones_query(project)

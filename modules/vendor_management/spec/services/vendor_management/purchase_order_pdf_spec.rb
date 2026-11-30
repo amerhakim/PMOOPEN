@@ -107,8 +107,8 @@ RSpec.describe VendorManagement::PurchaseOrderPdf do
   describe "the end-user block, when its text wraps onto multiple lines" do
     it "starts the Inco Terms box no higher than the end-user table's own top (regression: previously guessed a fixed 20pt per row, which put it ABOVE the table's real bottom once a value wrapped)" do
       po.update!(
-        end_user_name: "General Secretariat of the Council of Ministers",
-        end_user_address: "Corniche Street, P.O. Box 636, Doha, Qatar",
+        end_user_name: "General Office of the Example Public Authority",
+        end_user_address: "Sample Street, P.O. Box 000, Doha, Qatar",
         incoterm: "DAP"
       )
 

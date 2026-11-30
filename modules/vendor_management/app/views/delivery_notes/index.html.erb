@@ -101,7 +101,7 @@
                     <div style="display: flex; align-items: center; gap: 10px; justify-content: space-between;">
                       <span style="display: flex; align-items: center; gap: 10px; min-width: 0;">
                         <span class="po-fi" style="width: 30px; height: 34px; flex: none;"><%= note.extension.delete(".").upcase.first(4) %></span>
-                        <%= link_to note.filename, projects_vendor_management_delivery_note_download_path(@project, note), style: "font-weight: 600; overflow-wrap: anywhere;" %>
+                        <%= link_to note.filename, projects_vendor_management_delivery_note_download_path(@project, note, inline: 1), target: "_blank", rel: "noopener", style: "font-weight: 600; overflow-wrap: anywhere;" %>
                       </span>
                       <% if @can_edit %>
                         <div class="po-cell">

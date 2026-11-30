@@ -81,7 +81,7 @@ module VendorManagement
       end
 
       def status_choices(list)
-        list.map { |v| [v.humanize, v] }
+        list.map { |v| [VendorManagement::PurchaseOrder.status_label(v), v] }
       end
 
       def headers

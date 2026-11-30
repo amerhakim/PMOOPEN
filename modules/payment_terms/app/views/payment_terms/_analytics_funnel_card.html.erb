@@ -1,0 +1,44 @@
+<%# "Collection funnel" card for the projects of one state (archived / completed).
+    locals: group (the summary hash), title, note, link_label, link_path, open_title %>
+<% invoiced_total = group[:total] - group[:not_invoiced] %>
+<div class="card" style="padding: 20px 24px; display: flex; flex-direction: column; gap: 14px;">
+  <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;">
+    <div>
+      <div class="eyebrow"><%= title %></div>
+      <p style="margin: 6px 0 0; font-size: 12px; color: #57606a;"><%= note %></p>
+    </div>
+    <%= link_to link_label, link_path, style: "font-size: 13px; font-weight: 600; white-space: nowrap;" %>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 14px; max-width: 640px;">
+    <% [[t("payment_terms.analytics.funnel_total"), group[:total], "#2563eb", 100],
+        [t("payment_terms.analytics.funnel_invoiced"), invoiced_total, "#d97706", nil],
+        [t("payment_terms.analytics.funnel_collected"), group[:collected], "#16a34a", nil],
+        [t("payment_terms.analytics.open_balance"), group[:open_balance], "#e11d48", nil]].each do |label, value, color, fixed| %>
+      <div>
+        <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 6px;">
+          <span style="<%= "color:#e11d48;" if color == "#e11d48" %>"><%= label %></span>
+          <span><%= payment_terms_compact_currency(value) %> &middot; <%= payment_terms_pct(value, group[:total]) %></span>
+        </div>
+        <div style="height: 26px; background: #eaeef2; border-radius: 5px; overflow: hidden;">
+          <div style="height: 100%; border-radius: 5px; width: <%= fixed || [value.positive? ? 2 : 0, [payment_terms_pct(value, group[:total]).to_f, 100].min].max %>%; background: <%= color %>;"></div>
+        </div>
+      </div>
+    <% end %>
+  </div>
+  <% if group[:open_projects].any? %>
+    <div style="border-top: 1px solid #eaeef2; padding-top: 12px;">
+      <div class="eyebrow" style="color: #e11d48;"><%= open_title %></div>
+      <table class="pt-table" style="margin-top: 8px;">
+        <tbody>
+          <% group[:open_projects].first(8).each do |row| %>
+            <tr>
+              <td><%= User.current.admin? ? link_to(row[:project].name, projects_payment_terms_path(row[:project])) : row[:project].name %></td>
+              <td style="color:#57606a;"><%= row[:pm_names].join(", ") %></td>
+              <td style="text-align:right; font-weight:600; color:#e11d48;"><%= payment_terms_compact_currency(row[:amount]) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+</div>

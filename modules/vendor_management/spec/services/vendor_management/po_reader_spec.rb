@@ -4,7 +4,7 @@ require_relative "../../spec_helper"
 RSpec.describe VendorManagement::PoReader do
   describe VendorManagement::PoReader::Numbers do
     it "reads amounts the way OCR and spreadsheets print them" do
-      expect(described_class.money("72,890.00")).to eq(72_890.0)
+      expect(described_class.money("12,345.00")).to eq(12_345.0)
       expect(described_class.money("8.250.00")).to eq(8250.0)
       expect(described_class.money("1,780")).to eq(1780.0)
       expect(described_class.money("$ 61,200")).to eq(61_200.0)
@@ -76,18 +76,18 @@ RSpec.describe VendorManagement::PoReader do
     end
 
     it "turns '60 Days Credit' into one payment 60 days after the PO date" do
-      result = described_class.new(installments: [], total: 360_345.0, issue_date: Date.new(2026, 9, 10),
+      result = described_class.new(installments: [], total: 250_000.0, issue_date: Date.new(2026, 9, 10),
                                    terms_text: "60 Days Credit").call
       expect(result["installments"].size).to eq(1)
-      expect(result["installments"].first).to include("amount" => 360_345.0, "due_on" => "2026-11-09")
+      expect(result["installments"].first).to include("amount" => 250_000.0, "due_on" => "2026-11-09")
     end
 
     it "turns an annual plan into one payment per year" do
-      result = described_class.new(installments: [], total: 3_253_798.22, issue_date: Date.new(2026, 9, 13),
-                                   terms_text: "Annual Payment for 3 Years (QAR 1,084,599.41)").call
+      result = described_class.new(installments: [], total: 3_000_000.50, issue_date: Date.new(2026, 9, 13),
+                                   terms_text: "Annual Payment for 3 Years (QAR 1,000,000.17)").call
       amounts = result["installments"].map { |r| r["amount"] }
-      expect(amounts).to eq([1_084_599.41, 1_084_599.41, 1_084_599.40]) # last one absorbs the rounding
-      expect(amounts.sum.round(2)).to eq(3_253_798.22)
+      expect(amounts).to eq([1_000_000.17, 1_000_000.17, 1_000_000.16]) # last one absorbs the rounding
+      expect(amounts.sum.round(2)).to eq(3_000_000.50)
       expect(result["installments"].map { |r| r["due_on"] }).to eq(%w[2026-09-13 2027-09-13 2028-09-13])
     end
   end
@@ -98,10 +98,10 @@ RSpec.describe VendorManagement::PoReader do
         === PAGE 1 ===
         QATAR DATAMATION SYSTEMS W.L.L
         10-Sep-26
-        Supplier Name: GULF IT NETWORK DISTRIBUTION FZ LLC
-        Purchase Order No. QDS/CMSG-335/671
-        Quotation Reference No.: QDS/Thales Luna/20260618
-        Total Amount in USD      360,345.00
+        Supplier Name: BLUEWAVE IT NETWORK DISTRIBUTION FZ LLC
+        Purchase Order No. QDS/DEMO-100/671
+        Quotation Reference No.: QDS/Demo Vendor/20260101
+        Total Amount in USD      250,000.00
         Special Note: Kindly activate the license 6 months from the date of the PO
         Payment Terms: Advance | 10% On Signing
         Advance [10% 1-Month After
@@ -113,16 +113,16 @@ RSpec.describe VendorManagement::PoReader do
         10% Post Go Live
         Delivery:
         End-User Details:
-        End User Company Name |Council of Ministers Secretariat General Inco Terms: DDP delivery
+        End User Company Name |Example Public Authority General Office Inco Terms: DDP delivery
       TEXT
     end
 
     it "reads the printed anchors" do
       result = described_class.new(text).call
-      expect(result).to include("po_number" => "QDS/CMSG-335/671", "currency" => "USD", "total_value" => 360_345.0,
-                                "supplier_name" => "GULF IT NETWORK DISTRIBUTION FZ LLC", "incoterm" => "DDP")
+      expect(result).to include("po_number" => "QDS/DEMO-100/671", "currency" => "USD", "total_value" => 250_000.0,
+                                "supplier_name" => "BLUEWAVE IT NETWORK DISTRIBUTION FZ LLC", "incoterm" => "DDP")
       expect(result["issue_date_text"]).to eq("10-Sep-26")
-      expect(result["quotation_ref"]).to eq("QDS/Thales Luna/20260618")
+      expect(result["quotation_ref"]).to eq("QDS/Demo Vendor/20260101")
     end
 
     it "finds a percentage payment schedule that adds up to 100" do
@@ -132,15 +132,15 @@ RSpec.describe VendorManagement::PoReader do
   end
 
   describe VendorManagement::PoReader::VendorMatcher do
-    let(:vendors) { [VendorManagement::Vendor.new(id: 1, name: "Gulf IT Network Distribution"), VendorManagement::Vendor.new(id: 2, name: "Other Co")] }
+    let(:vendors) { [VendorManagement::Vendor.new(id: 1, name: "Bluewave IT Network Distribution"), VendorManagement::Vendor.new(id: 2, name: "Other Co")] }
 
     it "matches a supplier name that only differs by legal suffix and case" do
-      match = described_class.new(vendors).match("GULF IT NETWORK DISTRIBUTION FZ LLC")
+      match = described_class.new(vendors).match("BLUEWAVE IT NETWORK DISTRIBUTION FZ LLC")
       expect(match["id"]).to eq(1)
     end
 
     it "does not match an unrelated supplier" do
-      expect(described_class.new(vendors).match("Maison Consulting Gulf Limited")).to be_nil
+      expect(described_class.new(vendors).match("Fabrikam Consulting Limited")).to be_nil
     end
   end
 

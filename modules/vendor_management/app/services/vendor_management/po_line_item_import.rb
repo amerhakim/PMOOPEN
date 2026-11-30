@@ -23,9 +23,9 @@ module VendorManagement
       package = Axlsx::Package.new
       package.workbook.add_worksheet(name: "Line Items") do |sheet|
         sheet.add_row(COLUMNS)
-        sheet.add_row(["908-000462-003-000", "Luna Network HSM S790 Bundle", "hardware", 1, 72_890.00, ""])
-        sheet.add_row(["976-000012-001-000", "Virtual CipherTrust Manager, k170v", "software_license", 2, 27_500.00,
-                       "Optional: Thales CipherTrust Data Security Platform - Production"])
+        sheet.add_row(["100-000001-000-000", "Network Security Appliance Bundle", "hardware", 1, 10_000.00, ""])
+        sheet.add_row(["100-000002-000-000", "Virtual Security Manager", "software_license", 2, 2_500.00,
+                       "Optional: Example Security Platform - Production"])
         sheet.add_row(["Hardware Shipping", "Hardware Shipping and Cargo Charges", "service", 1, 3_000.00,
                        "Shipping & Cargo Charges"])
       end

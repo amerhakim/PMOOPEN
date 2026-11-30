@@ -18,10 +18,13 @@ class PurchaseOrdersOverviewController < ApplicationController
   # via Project.allowed_to(user, :view_vendor_management/:edit_vendor_management),
   # which reuses the SAME per-project permission grants the real
   # project-scoped Purchase Orders tab already respects.
-  no_authorization_required! :index, :mine, :new, :create, :ai_new, :ai_create
+  no_authorization_required! :index, :mine, :active, :completed, :archived, :new, :create, :ai_new, :ai_create
 
   menu_item :vendor_management_purchase_orders_home
   menu_item :vendor_management_my_purchase_orders_home, only: :mine
+  menu_item :vendor_management_active_purchase_orders_home, only: :active
+  menu_item :vendor_management_completed_purchase_orders_home, only: :completed
+  menu_item :vendor_management_archived_purchase_orders_home, only: :archived
 
   def index
     list_purchase_orders
@@ -33,6 +36,16 @@ class PurchaseOrdersOverviewController < ApplicationController
     @mine = true
     list_purchase_orders
     render :index
+  end
+
+  # The same page again, for the purchase orders of the projects that are running (not completed, not archived),
+  # completed (status Completed, not archived yet) or archived.
+  VendorManagement::ProjectState::STATES.each do |state|
+    define_method(state) do
+      @state = state
+      list_purchase_orders
+      render :index
+    end
   end
 
   def list_purchase_orders
@@ -122,7 +135,7 @@ class PurchaseOrdersOverviewController < ApplicationController
 
   # the projects the list on this page is made of: all the user may see, or only those he manages
   def listed_projects
-    @mine ? managed_projects : viewable_projects
+    VendorManagement::ProjectState.scope(@mine ? managed_projects : viewable_projects, @state)
   end
   helper_method :listed_projects
 

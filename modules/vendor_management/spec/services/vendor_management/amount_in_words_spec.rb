@@ -10,7 +10,7 @@ RSpec.describe VendorManagement::AmountInWords do
   end
 
   it "spells a large whole SAR amount matching the reference document's own wording" do
-    expect(words(360_345, "SAR")).to eq("Three Hundred Sixty Thousand Three Hundred Forty Five Saudi Riyals Only")
+    expect(words(123_456, "SAR")).to eq("One Hundred Twenty Three Thousand Four Hundred Fifty Six Saudi Riyals Only")
   end
 
   it "spells a fractional USD amount with the cents as NN/100" do

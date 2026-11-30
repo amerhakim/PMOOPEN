@@ -42,12 +42,14 @@ module Projects
     NOT_STARTED = Status.new(code: :not_started, color: Color.new(hexcode: "#0969DA"), icon: "circle")
     FINISHED = Status.new(code: :finished, color: Color.new(hexcode: "#8250DF"), icon: "issue-closed")
     DISCONTINUED = Status.new(code: :discontinued, color: Color.new(hexcode: "#9A6700"), icon: "no-entry")
+    ON_HOLD = Status.new(code: :on_hold, color: Color.new(hexcode: "#6E7781"), icon: "clock")
 
     VALID = [
       ON_TRACK,
       AT_RISK,
       OFF_TRACK,
       NOT_STARTED,
+      ON_HOLD,
       FINISHED,
       DISCONTINUED
     ].freeze

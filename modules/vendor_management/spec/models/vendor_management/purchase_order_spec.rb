@@ -10,8 +10,8 @@ RSpec.describe VendorManagement::PurchaseOrder do
   end
 
   it "keeps a manually-provided po_number instead of overwriting it" do
-    po = described_class.create!(project:, vendor:, po_number: "QDS/CMSG-335/682")
-    expect(po.po_number).to eq("QDS/CMSG-335/682")
+    po = described_class.create!(project:, vendor:, po_number: "QDS/DEMO-100/682")
+    expect(po.po_number).to eq("QDS/DEMO-100/682")
   end
 
   it "enforces po_number uniqueness within a project" do

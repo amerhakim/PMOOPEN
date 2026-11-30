@@ -179,6 +179,59 @@ RSpec.describe MsProjectImport::CreateWorkPackagesService do
     expect(wp.ignore_non_working_days).to be true
   end
 
+  it "creates a summary task that the plan also flags as a milestone as a summary task, so none of its sub-tasks is lost" do
+    parsed = { tasks: [
+      { unique_id: 0, name: "Title", summary: true, milestone: false, start: "2026-09-15", finish: "2027-03-01", parent_task_unique_id: nil },
+      { unique_id: 1, name: "Phase", summary: true, milestone: true, start: "2026-10-21", finish: "2027-01-27", parent_task_unique_id: 0 },
+      { unique_id: 2, name: "Workshop", summary: true, milestone: false, start: "2026-10-21", finish: "2026-12-10", parent_task_unique_id: 1 },
+      { unique_id: 3, name: "Step", summary: false, milestone: false, start: "2026-10-21", finish: "2026-10-21", parent_task_unique_id: 2 },
+      { unique_id: 4, name: "Go live", summary: false, milestone: true, start: "2027-01-27", finish: "2027-01-27", parent_task_unique_id: 1 }
+    ] }
+
+    result = call(parsed)
+
+    expect(result[:tasks_created]).to eq(4)
+    phase = WorkPackage.find_by!(project:, subject: "Phase")
+    expect(phase.type.name).to eq("Summary task")
+    expect([phase.start_date, phase.due_date]).to eq([Date.new(2026, 10, 21), Date.new(2027, 1, 27)])
+    expect(WorkPackage.find_by!(project:, subject: "Workshop").parent).to eq(phase)
+    expect(WorkPackage.find_by!(project:, subject: "Step").parent.subject).to eq("Workshop")
+    expect(WorkPackage.find_by!(project:, subject: "Go live")).to have_attributes(parent_id: phase.id, type: milestone_type)
+  end
+
+  it "shows the duration of the file (working days of the plan), not the days between the two dates" do
+    parsed = { tasks: [
+      { unique_id: 1, name: "Spans a weekend", summary: false, milestone: false, start: "2026-11-19", finish: "2026-11-29", duration: 28_800 },
+      { unique_id: 2, name: "Three days", summary: false, milestone: false, start: "2026-11-22", finish: "2026-11-26", duration: 86_400 },
+      { unique_id: 3, name: "Go live", summary: false, milestone: true, start: "2026-11-29", finish: "2026-11-29", duration: 0 }
+    ] }
+
+    call(parsed)
+
+    expect(WorkPackage.find_by!(project:, subject: "Spans a weekend").duration).to eq(1)
+    expect(WorkPackage.find_by!(project:, subject: "Three days").duration).to eq(3)
+    expect(WorkPackage.find_by!(project:, subject: "Go live").duration).to eq(1)
+  end
+
+  it "imports nothing, and says why, when one task cannot be created" do
+    parsed = { tasks: [
+      { unique_id: 1, name: "Good", summary: false, milestone: false, start: "2026-03-02", finish: "2026-03-03" },
+      { unique_id: 2, name: "Bad", summary: false, milestone: false, start: "2026-03-02", finish: "2026-03-03" }
+    ] }
+    allow(WorkPackages::CreateService).to receive(:new).and_wrap_original do |original, **kwargs|
+      original.call(**kwargs).tap do |service|
+        allow(service).to receive(:call).and_wrap_original do |inner, **attributes|
+          next inner.call(**attributes) unless attributes[:subject] == "Bad"
+
+          ServiceResult.failure(errors: ActiveModel::Errors.new(WorkPackage.new).tap { |errors| errors.add(:base, "boom") })
+        end
+      end
+    end
+
+    expect { call(parsed) }.to raise_error(/1 of 2 tasks could not be created, so nothing was imported: Bad \(boom\)/)
+    expect(WorkPackage.where(project:)).to be_empty
+  end
+
   it "skips a task with a blank name gracefully by using a placeholder subject" do
     parsed = { tasks: [{ unique_id: 1, name: "", start: "2026-01-05T08:00:00.0",
                          finish: "2026-01-06T17:00:00.0" }] }

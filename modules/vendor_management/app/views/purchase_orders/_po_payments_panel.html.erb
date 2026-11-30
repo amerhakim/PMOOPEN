@@ -29,7 +29,7 @@
             <td><%= payment.invoice_no %></td>
             <td class="r"><%= money.call(payment.amount) %></td>
             <td><%= payment.description %><% if payment.note.present? %><br><span class="po-part"><%= payment.note %></span><% end %></td>
-            <td><% Array(proofs[payment.id]).each do |file| %><%= link_to file.filename.truncate(22), projects_vendor_management_po_invoice_file_download_path(@project, file), class: "po-chip", title: file.filename %> <% end %></td>
+            <td><% Array(proofs[payment.id]).each do |file| %><%= link_to file.filename.truncate(22), projects_vendor_management_po_invoice_file_download_path(@project, file, inline: 1), target: "_blank", rel: "noopener", class: "po-chip", title: file.filename %> <% end %></td>
             <td>
               <% if can_edit? %>
                 <div class="po-cell">

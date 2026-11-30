@@ -39,7 +39,7 @@ module Gantt
 
     def default_queries
       query_generator = Gantt::DefaultQueryGeneratorService.new(with_project: project)
-      Gantt::DefaultQueryGeneratorService::QUERY_OPTIONS.filter_map do |query_key|
+      query_generator.query_options.filter_map do |query_key|
         params = query_generator.call(query_key:)
         next if params.nil?
 

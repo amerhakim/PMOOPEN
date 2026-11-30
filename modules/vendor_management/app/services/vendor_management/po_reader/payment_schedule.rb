@@ -1,7 +1,7 @@
 module VendorManagement
   module PoReader
     # Turns the supplier payment terms ("10% on signing ...", "60 Days Credit",
-    # "Annual Payment for 3 Years (QAR 1,084,599.41)") into planned
+    # "Annual Payment for 3 Years (QAR 1,000,000.17)") into planned
     # installments with amounts and, where the terms allow it, due dates.
     class PaymentSchedule
       def initialize(installments:, total:, issue_date:, terms_text:)

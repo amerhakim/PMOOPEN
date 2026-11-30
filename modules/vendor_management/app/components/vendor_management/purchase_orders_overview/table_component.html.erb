@@ -61,7 +61,7 @@
               <% end %>
             </td>
             <td style="<%= CELL_STYLE %>"><%= text_filter(:po_number) %></td>
-            <td style="<%= CELL_STYLE %>"><%= select_filter(:project_id, helpers.listed_projects.order(:name).pluck(:name, :id), filters[:project_id]) %></td>
+            <td style="<%= CELL_STYLE %>"><%= select_filter(:project_id, helpers.listed_projects.where(id: VendorManagement::PurchaseOrder.select(:project_id)).order(:name).pluck(:name, :id), filters[:project_id]) %></td>
             <td style="<%= CELL_STYLE %>"><%= select_filter(:vendor_id, VendorManagement::Vendor.order(:name).pluck(:name, :id), filters[:vendor_id]) %></td>
             <td style="<%= CELL_STYLE %>"><%= month_filter(:issue_month) %></td>
             <td style="<%= CELL_STYLE %>">

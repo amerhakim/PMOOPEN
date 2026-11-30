@@ -3,13 +3,19 @@
   # Each KPI card opens the Project Invoices list filtered to exactly the payments it counted (same currency, same
   # project manager tab, cancelled payments left out).
   pm_filter = { "all" => nil, "mine" => User.current.name }.fetch(scope[:key]) { scope[:label] }
-  base_q = { currency: @analytics_currency, hide_cancelled: 1, project_manager: pm_filter }.compact
+  base_q = { currency: (@analytics_all ? nil : @analytics_currency), hide_cancelled: 1, project_manager: pm_filter }.compact
   kpi_links = {
     total: my_payment_terms_path(q: base_q),
     collected: my_payment_terms_path(q: base_q.merge(collected: "true")),
     awaiting: my_payment_terms_path(q: base_q.merge(invoiced: "true", collected: "false")),
     not_invoiced: my_payment_terms_path(q: base_q.merge(invoiced: "false")),
     overdue: my_payment_terms_path(q: base_q.merge(overdue: 1))
+  }
+  # the "projects by state" cards open the lists of those projects (Active: every status except Completed)
+  status_links = {
+    active: my_payment_terms_path(q: base_q.merge(project_status: "active")),
+    completed: payment_terms_completed_path(q: base_q),
+    archived: payment_terms_archived_path(q: base_q)
   }
   gauge_pct = d[:due_total].zero? ? 0.0 : (d[:due_invoiced] / d[:due_total] * 100)
   needle = payment_terms_gauge_needle(gauge_pct)
@@ -151,8 +157,8 @@
 </div>
 
 <!-- KPI row 2: issue-rate gauge + this month chart + closed projects -->
-<div style="display: grid; grid-template-columns: 1.25fr 0.9fr 0.9fr; gap: 14px; align-items: stretch; margin-top: 14px;">
-  <div class="card" style="padding: 20px 24px; display: flex; flex-direction: column; gap: 4px;">
+<div class="kpi-row2" style="display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(0, 1fr)); gap: 14px; align-items: stretch; margin-top: 14px;">
+  <div class="card kpi-card" style="padding: 20px 24px; display: flex; flex-direction: column; gap: 4px; --accent: #0891b2;">
     <div class="eyebrow"><%= raw(t("payment_terms.analytics.issue_rate_title", month: current_month_short, year: current_year)) %></div>
     <div style="display: flex; align-items: center; gap: 20px;">
       <svg width="190" height="128" viewBox="0 0 200 134">
@@ -185,7 +191,7 @@
     </div>
   </div>
 
-  <div class="card" style="padding: 20px 24px; display: flex; flex-direction: column; gap: 14px;">
+  <div class="card kpi-card" style="padding: 20px 24px; display: flex; flex-direction: column; gap: 14px; --accent: #4f46e5;">
     <div class="eyebrow"><%= t("payment_terms.analytics.this_month_title", month: current_month_short, year: current_year) %></div>
     <div style="display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto; justify-content: center;">
       <% [[t("payment_terms.analytics.this_month_expected"), d[:this_month][:total], "#2563eb"], [t("payment_terms.analytics.this_month_issued"), d[:this_month][:issued], "#d97706"], [t("payment_terms.analytics.this_month_collected"), d[:this_month][:collected], "#16a34a"]].each do |tm_label, tm_value, tm_color| %>
@@ -203,20 +209,15 @@
   </div>
 
   <% a = d[:archived] %>
-  <div class="card" style="padding: 20px 24px; display: flex; flex-direction: column; gap: 12px;">
-    <div class="eyebrow"><%= t("payment_terms.analytics.archived_title") %></div>
-    <% if a[:project_count].positive? %>
-      <div style="font-size: 20px; font-weight: 700;"><%= payment_terms_compact_currency(a[:total]) %></div>
-      <div style="font-size: 12px; color: #57606a;"><%= t("payment_terms.analytics.archived_sub", count: a[:project_count]) %></div>
-      <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 4px; border-top: 1px solid #eaeef2; padding-top: 10px;">
-        <div style="display: flex; justify-content: space-between; font-size: 12px;"><span style="color:#57606a;"><%= t("payment_terms.analytics.funnel_collected") %></span><span style="font-weight:600; color:#16a34a;"><%= payment_terms_compact_currency(a[:collected]) %></span></div>
-        <div style="display: flex; justify-content: space-between; font-size: 12px;"><span style="color:#57606a;"><%= t("payment_terms.analytics.open_balance") %></span><span style="font-weight:600; color:<%= a[:open_balance].positive? ? "#e11d48" : "#57606a" %>;"><%= payment_terms_compact_currency(a[:open_balance]) %></span></div>
-        <div style="display: flex; justify-content: space-between; font-size: 12px; border-top: 1px dashed #eaeef2; padding-top: 6px;"><span style="color:#57606a;"><%= t("payment_terms.analytics.outstanding_all") %></span><span style="font-weight:700;"><%= payment_terms_compact_currency(d[:invoiced_awaiting] + d[:not_invoiced] + a[:open_balance]) %></span></div>
-      </div>
-    <% else %>
-      <div style="font-size: 13px; color: #57606a; padding: 10px 0;"><%= t("payment_terms.analytics.archived_none") %></div>
-    <% end %>
-  </div>
+  <%= render partial: "payment_terms/analytics_status_card",
+             locals: { group: d[:running], title: t("payment_terms.analytics.active_title"), none: t("payment_terms.analytics.active_none"),
+                       href: status_links[:active], accent: "#65a30d" } %>
+  <%= render partial: "payment_terms/analytics_status_card",
+             locals: { group: d[:completed], title: t("payment_terms.analytics.completed_title"), none: t("payment_terms.analytics.completed_none"),
+                       href: status_links[:completed], accent: "#2563eb" } %>
+  <%= render partial: "payment_terms/analytics_status_card",
+             locals: { group: a, title: t("payment_terms.analytics.archived_title"), none: t("payment_terms.analytics.archived_none"),
+                       href: status_links[:archived], accent: "#7c3aed" } %>
 </div>
 
 <!-- Funnel -->
@@ -241,47 +242,22 @@
 </div>
 
 <% a = d[:archived] %>
-<% if a[:project_count].positive? && a[:total].abs.positive? %>
-  <% invoiced_total = a[:total] - a[:not_invoiced] %>
-  <div class="card" style="padding: 20px 24px; display: flex; flex-direction: column; gap: 14px; margin-top: 14px;">
-    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;">
-      <div>
-        <div class="eyebrow"><%= t("payment_terms.analytics.archived_funnel_title") %></div>
-        <p style="margin: 6px 0 0; font-size: 12px; color: #57606a;"><%= t("payment_terms.analytics.archived_funnel_note") %></p>
-      </div>
-      <%= link_to t("payment_terms.analytics.view_archived"), payment_terms_archived_path, style: "font-size: 13px; font-weight: 600; white-space: nowrap;" %>
-    </div>
-    <div style="display: flex; flex-direction: column; gap: 14px; max-width: 640px;">
-      <% [[t("payment_terms.analytics.funnel_total"), a[:total], "#2563eb", 100],
-          [t("payment_terms.analytics.funnel_invoiced"), invoiced_total, "#d97706", nil],
-          [t("payment_terms.analytics.funnel_collected"), a[:collected], "#16a34a", nil],
-          [t("payment_terms.analytics.open_balance"), a[:open_balance], "#e11d48", nil]].each do |label, value, color, fixed| %>
-        <div>
-          <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 6px;">
-            <span style="<%= "color:#e11d48;" if color == "#e11d48" %>"><%= label %></span>
-            <span><%= payment_terms_compact_currency(value) %> &middot; <%= payment_terms_pct(value, a[:total]) %></span>
-          </div>
-          <div style="height: 26px; background: #eaeef2; border-radius: 5px; overflow: hidden;">
-            <div style="height: 100%; border-radius: 5px; width: <%= fixed || [value.positive? ? 2 : 0, [payment_terms_pct(value, a[:total]).to_f, 100].min].max %>%; background: <%= color %>;"></div>
-          </div>
-        </div>
-      <% end %>
-    </div>
-    <% if a[:open_projects].any? %>
-      <div style="border-top: 1px solid #eaeef2; padding-top: 12px;">
-        <div class="eyebrow" style="color: #e11d48;"><%= t("payment_terms.analytics.open_balance_title", count: a[:open_projects].size) %></div>
-        <table class="pt-table" style="margin-top: 8px;">
-          <tbody>
-            <% a[:open_projects].first(8).each do |row| %>
-              <tr>
-                <td><%= User.current.admin? ? link_to(row[:project].name, projects_payment_terms_path(row[:project])) : row[:project].name %></td>
-                <td style="color:#57606a;"><%= row[:pm_names].join(", ") %></td>
-                <td style="text-align:right; font-weight:600; color:#e11d48;"><%= payment_terms_compact_currency(row[:amount]) %></td>
-              </tr>
-            <% end %>
-          </tbody>
-        </table>
-      </div>
+<% cp = d[:completed] %>
+<% show_archived_funnel = a[:project_count].positive? && a[:total].abs.positive? %>
+<% show_completed_funnel = cp[:project_count].positive? && cp[:total].abs.positive? %>
+<% if show_archived_funnel || show_completed_funnel %>
+  <div class="funnel-pair" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 14px; margin-top: 14px; align-items: start;">
+    <% if show_completed_funnel %>
+      <%= render partial: "payment_terms/analytics_funnel_card",
+                 locals: { group: cp, title: t("payment_terms.analytics.completed_funnel_title"), note: t("payment_terms.analytics.completed_funnel_note"),
+                           link_label: t("payment_terms.analytics.view_completed"), link_path: status_links[:completed],
+                           open_title: t("payment_terms.analytics.completed_open_title", count: cp[:open_projects].size) } %>
+    <% end %>
+    <% if show_archived_funnel %>
+      <%= render partial: "payment_terms/analytics_funnel_card",
+                 locals: { group: a, title: t("payment_terms.analytics.archived_funnel_title"), note: t("payment_terms.analytics.archived_funnel_note"),
+                           link_label: t("payment_terms.analytics.view_archived"), link_path: payment_terms_archived_path,
+                           open_title: t("payment_terms.analytics.open_balance_title", count: a[:open_projects].size) } %>
     <% end %>
   </div>
 <% end %>
@@ -391,6 +367,7 @@
     <thead>
       <tr>
         <th><%= t("payment_terms.analytics.table_project") %></th>
+        <th style="width: 84px;"><%= t("payment_terms.columns.project_status") %></th>
         <th><%= t("payment_terms.analytics.table_pm") %></th>
         <th><%= t("payment_terms.analytics.table_am") %></th>
         <th style="text-align:right;"><%= t("payment_terms.analytics.table_total") %></th>
@@ -402,7 +379,8 @@
     <tbody>
       <% d[:by_project].each do |row| %>
         <tr>
-          <td style="font-weight: 600;"><%= link_to row[:project].name, my_payment_terms_path(q: { project: row[:project].name, currency: @analytics_currency, hide_cancelled: 1 }), title: t("payment_terms.analytics.project_link_title") %></td>
+          <td style="font-weight: 600;"><%= link_to row[:project].name, my_payment_terms_path(q: { project: row[:project].name, currency: (@analytics_all ? nil : @analytics_currency), hide_cancelled: 1 }), title: t("payment_terms.analytics.project_link_title") %></td>
+          <td><%= payment_terms_project_status_pill(row[:project]) %></td>
           <td><%= row[:pm_names].presence&.join(", ") || t("payment_terms.analytics.unassigned") %></td>
           <td><%= row[:am].presence || t("payment_terms.analytics.unassigned") %></td>
           <td style="text-align:right;"><%= payment_terms_compact_currency(row[:total]) %></td>

@@ -35,15 +35,16 @@ module PmoDashboardHelper
     "at_risk" => "#f5b73b",
     "finished" => "#3b82f6",
     "off_track" => "#ef4444",
+    "on_hold" => "#8b5cf6",
     "none" => "#cbd5e1"
   }.freeze
   DEPARTMENT_COLORS = ["#3b82f6", "#2cc7c0", "#8b8cf5", "#f59e42", "#5bb8f5", "#ec6c9a", "#94a3b8"].freeze
 
   # Maps OpenProject's native project status onto the dashboard buckets;
-  # not_started, discontinued and "no status set" all land in "none".
+  # not_started, discontinued and "no status set" all land in "none"; On hold has its own bucket.
   def pmo_health_key(project)
     case project.status_code
-    when "on_track", "at_risk", "off_track", "finished" then project.status_code
+    when "on_track", "at_risk", "off_track", "on_hold", "finished" then project.status_code
     else "none"
     end
   end

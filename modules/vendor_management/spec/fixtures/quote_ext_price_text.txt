@@ -1,0 +1,44 @@
+                                                                                                                                                Quotation
+To:                  QDS                                                                                                                        Date: 01/02/2030
+ATTN:                                                                                                                                        Quote #:
+Address:                                                                                                                                  Valid From: 01/02/2030
+Country:             Qatar                                                                                                             Valid Through: 28/02/2030
+Phone:
+Email:
+END USER:            ACME MEDIA
+
+
+
+    Item Code                                                  Description                                              QTY            Unit Price          Ext Price
+   Access Layer                                                                              Fiber Taps
+
+XX-TRAY-ID-24        ACME Assembly, Rack, 24 Demo Tap with slot identification labels                                     4                  $ 117.50           $ 470.00
+
+                     Examplix Demo Tap II Fiber Tap. Multi-speed 1-400G, LR/ER, 8.5um, LC UPC, 70/30 split ratio,
+                     1260-1340nm and 1530-1565nm nominal wavelengths. Use XX-TRAY-24, XX-TRAY-ID-24, or XX-
+ACMT-SM-LC-70                                                                                                            18                  $ 241.50         $ 4,347.00
+                     TRAY-8 rack mounts. Does not include Y cable. If Y cable required, order 700-0014-001
+                     separately.
+                     Acme Cable Assembly Kit, LC/LC 1G-100G, SM, 8.5u, 3m long cables. Includes 2 straight through
+                     ACME Bundle, Demo-core XS5504-64X AC Switch with network packet broker software, Licensed
+BD-5504AC-32PC                                                                                                            2                $ 31,206.15       $ 62,412.30
+                     for out of band, (32) 100G ports (555-0147)
+                     Acme Add On (32) Port 100G perpetual License for Demo-core XS5504-64X AC/DC switch (555-
+LIC-5504-32PC                                                                                                             2                 $ 5,118.40       $ 10,236.80
+                     0199)
+    VIEWER 900                                                                                                    Central Visibility
+
+                                                                                                                                    NET TOTAL                   $ 77,466.10
+                                                                                                                                    Special Discount            ($466.10)
+                                                                                                                                    GRAND TOTAL                 $ 77,000.00
+
+
+                                                                                     Optional
+    Item Code                                                  Description                                              QTY        Unit Price          Ext Price
+                     Examplix Viewer 900 one year subscription for DemoPack Meta Data generation feature with
+SUB-V900-AS-DEMO                                                                                                         1               $ 12,480.00     $ 12,480.00
+                     50Gbps throughput. Supported from DMOS 6.4.1 and DemoPack 4.9. (555-0314)
+
+
+Payment Terms & Conditions:
+Delivery:      Within 4-6 weeks from the receipt of L.P.O

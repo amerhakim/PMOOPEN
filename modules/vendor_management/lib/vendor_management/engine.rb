@@ -36,6 +36,14 @@ module VendorManagement
                      po_invoices: %i[create edit update destroy read],
                      po_installments: %i[create edit update destroy] },
                    permissible_on: :project
+        # The customer's contract and LPO files of a project: project and program managers upload them, everybody
+        # who already sees the project's money may open them (see the grant migration).
+        permission :view_customer_documents,
+                   { customer_documents: %i[index download] },
+                   permissible_on: :project
+        permission :manage_customer_documents,
+                   { customer_documents: %i[create destroy] },
+                   permissible_on: :project
         # Separate from edit_vendor_management on purpose -- submitting a
         # PO for approval (above) is a Procurement action, but actually
         # signing off on a step is meant for whoever the BRD's approval
@@ -82,7 +90,7 @@ module VendorManagement
       menu :global_menu,
            :vendor_management_purchase_orders_home,
            { controller: "/purchase_orders_overview", action: "index" },
-           caption: :label_vendor_management_purchase_orders,
+           caption: :label_vendor_management_all_purchase_orders,
            parent: :vendor_management,
            if: ->(_) { User.current.logged? }
 
@@ -103,10 +111,58 @@ module VendorManagement
            if: ->(_) { User.current.logged? }
 
       menu :global_menu,
+           :vendor_management_active_purchase_orders_home,
+           { controller: "/purchase_orders_overview", action: "active" },
+           caption: :label_vendor_management_active_purchase_orders,
+           parent: :vendor_management,
+           after: :vendor_management_my_purchase_orders_home,
+           if: ->(_) { User.current.logged? }
+
+      menu :global_menu,
+           :vendor_management_completed_purchase_orders_home,
+           { controller: "/purchase_orders_overview", action: "completed" },
+           caption: :label_vendor_management_completed_purchase_orders,
+           parent: :vendor_management,
+           after: :vendor_management_active_purchase_orders_home,
+           if: ->(_) { User.current.logged? }
+
+      menu :global_menu,
+           :vendor_management_archived_purchase_orders_home,
+           { controller: "/purchase_orders_overview", action: "archived" },
+           caption: :label_vendor_management_archived_purchase_orders,
+           parent: :vendor_management,
+           after: :vendor_management_completed_purchase_orders_home,
+           if: ->(_) { User.current.logged? }
+
+      menu :global_menu,
            :vendor_management_vendor_invoices_home,
            { controller: "/vendor_invoices_overview", action: "index" },
-           caption: :label_vendor_management_vendor_invoices,
+           caption: :label_vendor_management_all_vendor_invoices,
            parent: :vendor_management,
+           if: ->(_) { User.current.logged? }
+
+      menu :global_menu,
+           :vendor_management_active_vendor_invoices_home,
+           { controller: "/vendor_invoices_overview", action: "active" },
+           caption: :label_vendor_management_active_vendor_invoices,
+           parent: :vendor_management,
+           after: :vendor_management_vendor_invoices_home,
+           if: ->(_) { User.current.logged? }
+
+      menu :global_menu,
+           :vendor_management_completed_vendor_invoices_home,
+           { controller: "/vendor_invoices_overview", action: "completed" },
+           caption: :label_vendor_management_completed_vendor_invoices,
+           parent: :vendor_management,
+           after: :vendor_management_active_vendor_invoices_home,
+           if: ->(_) { User.current.logged? }
+
+      menu :global_menu,
+           :vendor_management_archived_vendor_invoices_home,
+           { controller: "/vendor_invoices_overview", action: "archived" },
+           caption: :label_vendor_management_archived_vendor_invoices,
+           parent: :vendor_management,
+           after: :vendor_management_completed_vendor_invoices_home,
            if: ->(_) { User.current.logged? }
 
       menu :project_menu,
@@ -123,6 +179,14 @@ module VendorManagement
            if: ->(project) { project.module_enabled?(:vendor_management) },
            after: :vendor_management_delivery_notes,
            caption: :label_vendor_management_vendor_invoices,
+           icon: "file"
+
+      menu :project_menu,
+           :vendor_management_customer_documents,
+           { controller: "/customer_documents", action: "index" },
+           if: ->(project) { project.module_enabled?(:vendor_management) },
+           after: :vendor_management_vendor_invoices,
+           caption: :label_vendor_management_customer_documents,
            icon: "file"
     end
 

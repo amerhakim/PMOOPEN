@@ -14,6 +14,14 @@ module VendorManagement
     DELIVERY_STATUSES = %w[not_delivered partially_delivered delivered].freeze
     PAYMENT_STATUSES = %w[not_invoiced partially_paid paid].freeze
 
+    # What a person reads for a status value: payment statuses have their own wording ("Not paid"), the others are
+    # humanized.
+    def self.status_label(status)
+      return status.to_s.humanize unless PAYMENT_STATUSES.include?(status.to_s)
+
+      I18n.t("vendor_management.payment_status_labels.#{status}", default: status.to_s.humanize)
+    end
+
     # What one unit of each currency is worth in Qatari riyals. All four are pegged to the US dollar
     # (QAR 3.64, SAR 3.75, OMR 0.3845 per USD), so these are fixed rates, not market rates.
     QAR_RATES = { "QAR" => 1.0, "USD" => 3.64, "SAR" => 0.970667, "OMR" => 9.46684 }.freeze
@@ -234,7 +242,7 @@ module VendorManagement
     end
 
     # Simple default sequence -- "PO-<PROJECT IDENTIFIER>-0001" -- since
-    # the BRD's own reference format (QDS/CMSG-335/682) is specific to an
+    # the BRD's own reference format (QDS/DEMO-100/682) is specific to an
     # external numbering scheme this instance doesn't otherwise track.
     # The field stays editable so a real PO number can always replace it.
     def assign_po_number

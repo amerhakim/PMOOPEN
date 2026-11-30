@@ -3,7 +3,7 @@ class HardenVendorManagementPoData < ActiveRecord::Migration[8.1]
   RATES = { "USD" => 3.64, "SAR" => 0.970667, "OMR" => 9.46684 }.freeze
 
   def up
-    # 1. a PO number with stray spaces ("QDS/CMSG-335/650 ") is the same number: store it trimmed, and let the
+    # 1. a PO number with stray spaces ("QDS/DEMO-100/650 ") is the same number: store it trimmed, and let the
     #    database itself refuse a second PO with the same number (the model already does, this closes the race)
     execute "UPDATE vendor_management_purchase_orders SET po_number = btrim(po_number) WHERE po_number <> btrim(po_number)"
     execute "CREATE UNIQUE INDEX index_vm_purchase_orders_on_normalized_po_number ON vendor_management_purchase_orders (lower(btrim(po_number)))"

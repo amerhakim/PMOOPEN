@@ -78,7 +78,7 @@ class Header::ProjectsController < ApplicationController
   end
 
   def base_scope
-    scope = Project.visible.active.order(:lft).limit(MAX_NUMBER_OF_PROJECTS)
+    scope = Project.visible.active.not_completed.order(:lft).limit(MAX_NUMBER_OF_PROJECTS)
     query.split.each do |term|
       scope = scope.where("LOWER(name) LIKE LOWER(?)", "%#{ActiveRecord::Base.sanitize_sql_like(term)}%")
     end

@@ -26,6 +26,7 @@
     { key: "finished", label: t("pmo_dashboard.status_completed"), count: ov[:finished], always: true },
     { key: "archived", label: t("pmo_dashboard.status_archived"), count: ov[:archived], always: true },
     { key: "off_track", label: t("pmo_dashboard.status_delayed"), count: ov[:off_track], always: false },
+    { key: "on_hold", label: t("pmo_dashboard.status_on_hold"), count: ov[:on_hold], always: false },
     { key: "none", label: t("pmo_dashboard.status_not_set"), count: ov[:none], always: false }
   ]
   segments = pmo_donut_segments(status_entries, radius: 50, center: 75)

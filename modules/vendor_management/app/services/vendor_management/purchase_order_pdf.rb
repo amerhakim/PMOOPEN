@@ -2,7 +2,7 @@ require "arabic-letter-connector"
 
 module VendorManagement
   # Renders a PO to PDF matching the user-supplied reference document
-  # (QDS-CMSG-335-671.pdf) as closely as practical: logo + header text,
+  # (a sample purchase order PDF) as closely as practical: logo + header text,
   # title, meta block, a line-items table grouped into labeled sections
   # (S.No restarting per group), totals with amount-in-words
   # (REQ-PO-09), End User/Inco Terms block, a footer, and a second page

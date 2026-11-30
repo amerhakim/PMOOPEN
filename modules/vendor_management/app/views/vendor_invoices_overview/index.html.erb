@@ -1,10 +1,15 @@
-<% html_title t("vendor_management.vendor_invoices.page_title") %>
+<% title = t(@state ? "vendor_management.vendor_invoices.title_#{@state}" : "vendor_management.vendor_invoices.title_all") %>
+<% html_title title %>
 
 <%=
   render(Primer::OpenProject::PageHeader.new) do |header|
-    header.with_title { t("vendor_management.vendor_invoices.page_title") }
-    header.with_breadcrumbs([t("vendor_management.vendor_invoices.page_title")])
+    header.with_title { title }
+    header.with_breadcrumbs([title])
   end
 %>
+
+<% if @state %>
+  <p class="po-sub"><%= t("vendor_management.vendor_invoices.state_hint_#{@state}") %></p>
+<% end %>
 
 <%= render "vendor_invoices/page", global: true, overview: @overview, can_edit: false, editable_ids: @editable_ids, purchase_orders: [], filter_purchase_orders: @filter_purchase_orders, projects: @projects, project: nil %>

@@ -13,7 +13,7 @@
     <%= number_to_currency(@purchase_order.remaining_in_po, unit: "#{@purchase_order.currency} ", format: "%u%n") %>
     &nbsp;|&nbsp;
     <strong><%= t("vendor_management.purchase_orders.payment_status") %>:</strong>
-    <%= @purchase_order.payment_status.humanize %>
+    <%= VendorManagement::PurchaseOrder.status_label(@purchase_order.payment_status) %>
   </p>
 </div>
 

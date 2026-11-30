@@ -4,6 +4,7 @@ $project-status_off-track: var(--fgColor-danger, var(--color-danger-fg))
 $project-status_at-risk: var(--fgColor-severe, var(--color-severe-fg))
 $project-status_on-track: var(--fgColor-success, var(--color-success-fg))
 $project-status_discontinued: var(--fgColor-attention, var(--color-attention-fg))
+$project-status_on-hold: var(--fgColor-muted, var(--color-fg-muted))
 $project-status_not-started: var(--fgColor-accent, var(--fgColor-accent))
 $project-status_finished: var(--fgColor-done, var(--color-done-fg))
 $project-status-background-color: RGBA(var(--fgColor-subtle, var(--color-subtle-fg)), 0.3)
@@ -59,6 +60,9 @@ $project-status-background-color: RGBA(var(--fgColor-subtle, var(--color-subtle-
   &.-discontinued
     border-color: $project-status_discontinued
     background-color: $project-status-background-color
+  &.-on-hold
+    border-color: $project-status_on-hold
+    background-color: $project-status-background-color
 
   &.-inline
     height: 24px
@@ -94,6 +98,8 @@ $project-status-background-color: RGBA(var(--fgColor-subtle, var(--color-subtle-
     color: $project-status_finished
   &.-discontinued
     color: $project-status_discontinued
+  &.-on-hold
+    color: $project-status_on-hold
 
 .project-status--pulldown-icon
   font-size: 10px

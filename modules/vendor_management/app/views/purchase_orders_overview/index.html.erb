@@ -1,4 +1,4 @@
-<% title = t(@mine ? "vendor_management.purchase_orders_overview.title_mine" : "vendor_management.purchase_orders_overview.title") %>
+<% title = t(@state ? "vendor_management.purchase_orders_overview.title_#{@state}" : (@mine ? "vendor_management.purchase_orders_overview.title_mine" : "vendor_management.purchase_orders_overview.title")) %>
 <% html_title title %>
 
 <%=
@@ -8,6 +8,10 @@
   end
 %>
 
-<%= render "purchase_orders_overview/scope_tabs", mine: @mine, counts: @scope_counts %>
+<% if @state %>
+  <p class="po-cards-note"><%= t("vendor_management.purchase_orders_overview.state_hint_#{@state}") %></p>
+<% else %>
+  <%= render "purchase_orders_overview/scope_tabs", mine: @mine, counts: @scope_counts %>
+<% end %>
 
 <%= render(VendorManagement::PurchaseOrdersOverview::IndexComponent.new(purchase_orders: @purchase_orders, filters: @filters, can_create: @can_create, summary: @summary)) %>

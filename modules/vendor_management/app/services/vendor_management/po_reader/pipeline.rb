@@ -38,9 +38,17 @@ module VendorManagement
         text = ocr.text
         @import.update_stage!("Reading the items table")
         parsed = TableParser.new(ocr.tsv_pages).call
-        parsed = TextTableParser.new(text).call if parsed.empty? # a text PDF, or a layout the ruled-table reader does not know
+        optional = []
+        if parsed.empty? # a text PDF, or a layout the ruled-table reader does not know
+          text_parser = TextTableParser.new(text)
+          parsed = text_parser.call
+          optional = text_parser.optional_skipped
+        end
         @import.update_stage!("Reading the purchase order")
         po = Extractor.new(text, client: @client, parsed_lines: parsed).call
+        if optional.any?
+          po["warnings"] = Array(po["warnings"]) + ["Optional items in the document were not entered (#{optional.first(6).join(', ')}#{optional.size > 6 ? ', ...' : ''}); add them if they are ordered."]
+        end
         # the printed amounts check what OCR misread; a PDF's own text layer has no misreadings
         # (and often prints no line totals at all), so there is nothing to check against
         numbers = text.scan(/\d[\d.,]*[.,]\d+/).filter_map { |s| Numbers.money(s) }.to_set unless ocr.tsv_pages.empty?

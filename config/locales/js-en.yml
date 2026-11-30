@@ -997,6 +997,7 @@ en:
         all_open: "All open"
         assigned_to_me: "Assigned to me"
         created_by_me: "Created by me"
+        full_plan: "Full project plan"
         latest_activity: "Latest activity"
         manually_sorted: "New manually sorted query"
         overdue: "Overdue"

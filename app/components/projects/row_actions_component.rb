@@ -147,7 +147,8 @@ module Projects
     end
 
     def unarchive_item
-      return unless User.current.admin? && project.archived? && (project.parent.nil? || project.parent.active?)
+      return unless project.archived? && (User.current.admin? || Projects::ManagedArchived.manages?(User.current, project))
+      return unless project.parent.nil? || project.parent.active?
 
       {
         scheme: :default,

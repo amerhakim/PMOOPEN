@@ -19,6 +19,10 @@ module PaymentTerms
                      "grids/widgets/pmo_dashboard": %i[show]
                    },
                    permissible_on: :project
+        # Who sets the start and end of a project (and who may only see them). See
+        # db/migrate/*_grant_project_dates_permissions.rb.
+        permission :view_project_dates, { project_dates: %i[show] }, permissible_on: :project
+        permission :edit_project_dates, { project_dates: %i[update] }, permissible_on: :project
         permission :edit_payment_terms,
                    { payment_terms: %i[
                      new_line create_line edit_line update_line destroy_line
@@ -44,6 +48,14 @@ module PaymentTerms
            caption: :label_payment_terms,
            icon: "credit-card"
 
+      menu :project_menu,
+           :project_dates,
+           { controller: "/project_dates", action: "show" },
+           if: ->(project) { project.module_enabled?(:payment_terms) },
+           after: :payment_terms,
+           caption: :label_project_dates,
+           icon: "calendar"
+
       # Global sidebar entry (the one shown outside any project, right
       # under "Home") pointing at the cross-project carousel -- separate
       # from the per-project "PMO Dashboard" item above. `my_projects`
@@ -59,6 +71,14 @@ module PaymentTerms
            after: :home,
            if: ->(_) { User.current.logged? || !Setting.login_required? }
 
+      menu :global_menu,
+           :portfolio_dashboard,
+           { controller: "/portfolio_dashboard", action: "show" },
+           caption: :label_portfolio_dashboard,
+           icon: "graph",
+           after: :pmo_dashboard,
+           if: ->(_) { User.current.logged? || !Setting.login_required? }
+
       # The same three sections also need to be in the header's "Global
       # modules" (waffle) menu -- that dialog is built from the separate
       # :top_menu tree, not :global_menu (the sidebar), so without these the
@@ -70,6 +90,15 @@ module PaymentTerms
            caption: :label_pmo_dashboard,
            icon: "graph",
            before: :portfolios,
+           if: ->(_) { User.current.logged? || !Setting.login_required? }
+
+      menu :top_menu,
+           :portfolio_dashboard,
+           { controller: "/portfolio_dashboard", action: "show" },
+           context: :modules,
+           caption: :label_portfolio_dashboard,
+           icon: "graph",
+           after: :pmo_dashboard,
            if: ->(_) { User.current.logged? || !Setting.login_required? }
 
       menu :top_menu,
@@ -95,40 +124,101 @@ module PaymentTerms
            after: :pmo_dashboard,
            if: ->(_) { User.current.logged? || !Setting.login_required? }
 
-      # Row-level visibility (own projects only, or every project for PMO
-      # Director/admin) is enforced in PaymentTermsController#my_projects
-      # itself, not by this menu item.
+      # "High-Level Status": the PMO report of all projects, as four pages under one sidebar group (All, Active, Archived,
+      # Completed). Clicking the group opens All. Who sees which rows is decided in HighLevelStatusQuery.
       menu :global_menu,
-           :payment_terms,
-           { controller: "/payment_terms", action: "my_projects" },
-           caption: :label_payment_terms_report,
-           parent: :invoices,
+           :high_level_status,
+           { controller: "/high_level_status", action: "index" },
+           caption: :label_high_level_status,
+           icon: "table",
+           after: :invoices,
            if: ->(_) { User.current.logged? || !Setting.login_required? }
 
-      # Row-level visibility (own managed projects only, or every project
-      # for PMO Director/admin) is enforced in
-      # PaymentTermsController#analytics itself, not by this menu item --
-      # same convention as the "Project Invoices" entry above.
+      menu :global_menu,
+           :high_level_status_all,
+           { controller: "/high_level_status", action: "index" },
+           caption: :label_high_level_status_all,
+           parent: :high_level_status,
+           first: true,
+           if: ->(_) { User.current.logged? || !Setting.login_required? }
+
+      menu :global_menu,
+           :high_level_status_active,
+           { controller: "/high_level_status", action: "active" },
+           caption: :label_high_level_status_active,
+           parent: :high_level_status,
+           after: :high_level_status_all,
+           if: ->(_) { User.current.logged? || !Setting.login_required? }
+
+      menu :global_menu,
+           :high_level_status_archived,
+           { controller: "/high_level_status", action: "archived" },
+           caption: :label_high_level_status_archived,
+           parent: :high_level_status,
+           after: :high_level_status_active,
+           if: ->(_) { User.current.logged? || !Setting.login_required? }
+
+      menu :global_menu,
+           :high_level_status_completed,
+           { controller: "/high_level_status", action: "completed" },
+           caption: :label_high_level_status_completed,
+           parent: :high_level_status,
+           after: :high_level_status_archived,
+           if: ->(_) { User.current.logged? || !Setting.login_required? }
+
+      menu :top_menu,
+           :high_level_status,
+           { controller: "/high_level_status", action: "index" },
+           context: :modules,
+           caption: :label_high_level_status,
+           icon: "table",
+           after: :invoices,
+           if: ->(_) { User.current.logged? || !Setting.login_required? }
+
+      # The pages under "Invoices", in this order: Invoice Analysis, All Project invoices, Completed Project invoices,
+      # Archived Project invoices. Row-level visibility (own projects only, or every project for PMO Director/admin) is
+      # enforced in PaymentTermsController itself, not by these menu items.
       menu :global_menu,
            :payment_terms_analytics,
            { controller: "/payment_terms", action: "analytics" },
            caption: :label_payment_terms_analytics,
            parent: :invoices,
+           first: true,
            if: ->(_) { User.current.logged? || !Setting.login_required? }
 
-      # Archived (closed) projects' payment history -- same table as
-      # Project Invoices, just for the archived projects.
+      menu :global_menu,
+           :payment_terms,
+           { controller: "/payment_terms", action: "my_projects" },
+           caption: :label_payment_terms_report,
+           parent: :invoices,
+           after: :payment_terms_analytics,
+           if: ->(_) { User.current.logged? || !Setting.login_required? }
+
+      menu :global_menu,
+           :payment_terms_completed,
+           { controller: "/payment_terms", action: "completed" },
+           caption: :label_payment_terms_completed,
+           parent: :invoices,
+           after: :payment_terms,
+           if: ->(_) { User.current.logged? || !Setting.login_required? }
+
+      # Archived (closed) projects' payment history -- same table as the others, just for the archived projects.
       menu :global_menu,
            :payment_terms_archived,
            { controller: "/payment_terms", action: "archived" },
            caption: :label_payment_terms_archived,
            parent: :invoices,
+           after: :payment_terms_completed,
            if: ->(_) { User.current.logged? || !Setting.login_required? }
     end
 
     config.to_prepare do
       WorkPackage.include(WorkPackages::PaymentMilestoneSync)
       WorkPackage.include(WorkPackages::DurationBasedEstimatedHours)
+
+      # the "Project Manager" field of a project and the Project/Program Manager roles stay in step, both ways
+      ::MemberRole.prepend(PaymentTerms::ManagerField::MemberRolePatch)
+      ::Projects::ManageMembershipsFromCustomFieldsService.prepend(PaymentTerms::ManagerField::MembershipsServicePatch)
 
       # Makes "pmo_dashboard" a selectable identifier in the project
       # Overview/Dashboard grid's "+ Add widget" list -- the actual

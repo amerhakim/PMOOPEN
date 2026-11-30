@@ -36,14 +36,14 @@
               <td><% VendorManagement::InvoiceState.pills(invoice).each do |key, css| %><span class="po-pill <%= css %>"><%= t("vendor_management.po_invoices.state_#{key}") %></span> <% end %></td>
               <td>
                 <% invoice.files.each do |file| %>
-                  <%= link_to file.filename.truncate(24), projects_vendor_management_po_invoice_file_download_path(@project, file), class: "po-chip", title: file.filename %>
+                  <%= link_to file.filename.truncate(24), projects_vendor_management_po_invoice_file_download_path(@project, file, inline: 1), target: "_blank", rel: "noopener", class: "po-chip", title: file.filename %>
                 <% end %>
                 <% if can_edit? %>
                   <%= form_with url: projects_vendor_management_po_invoice_files_path(@project), method: :post, multipart: true, local: true, data: { turbo: false }, html: { style: "display:inline;" } do %>
                     <input type="hidden" name="purchase_order_id" value="<%= po.id %>">
                     <input type="hidden" name="po_invoice_id" value="<%= invoice.id %>">
                     <label class="po-link-btn" style="cursor:pointer;"><%= t("vendor_management.po_invoices.add_file") %>
-                      <input type="file" name="files[]" multiple accept="<%= accept %>" hidden onchange="this.form.requestSubmit()"></label>
+                      <input type="file" name="files[]" multiple accept="<%= accept %>" hidden data-vm-autosubmit></label>
                   <% end %>
                 <% end %>
               </td>
@@ -96,7 +96,7 @@
       <b><%= t("vendor_management.po_invoices.loose_title", count: loose.size) %></b>
       <% loose.each do |file| %>
         <div style="margin-top:6px;">
-          <%= link_to file.filename, projects_vendor_management_po_invoice_file_download_path(@project, file) %>
+          <%= link_to file.filename, projects_vendor_management_po_invoice_file_download_path(@project, file, inline: 1), target: "_blank", rel: "noopener" %>
           <span class="po-part"><%= number_to_human_size(file.byte_size) %></span>
           <% if can_edit? && invoices.any? %>
             <%= form_with url: projects_attach_vendor_management_po_invoice_file_path(@project, file), method: :patch, local: true, data: { turbo: false } do %>

@@ -6,15 +6,15 @@ class PaymentTermsController < ApplicationController
   # controller's own comment). Naming both cases explicitly avoids it.
   layout :payment_terms_layout
 
-  before_action :find_project, except: %i[my_projects export_my_projects analytics archived]
-  before_action :authorize, except: %i[my_projects export_my_projects analytics archived]
-  before_action :require_login, only: %i[my_projects export_my_projects analytics archived]
+  before_action :find_project, except: %i[my_projects export_my_projects analytics archived completed]
+  before_action :authorize, except: %i[my_projects export_my_projects analytics archived completed]
+  before_action :require_login, only: %i[my_projects export_my_projects analytics archived completed]
 
   # my_projects/export_my_projects/analytics have no single @project to run
   # the declarative `authorize` check against -- they do their own per-row
   # filtering via Project.allowed_to(current_user, :view_payment_terms) (or,
   # for analytics, real Project Manager role membership) instead.
-  no_authorization_required! :my_projects, :export_my_projects, :analytics, :archived
+  no_authorization_required! :my_projects, :export_my_projects, :analytics, :archived, :completed
 
   before_action :find_line, only: %i[edit_line update_line destroy_line new_payment create_payment bulk_destroy_payments]
   before_action :find_payment, only: %i[edit_payment update_payment destroy_payment]
@@ -24,6 +24,7 @@ class PaymentTermsController < ApplicationController
   # the Analytics and Archived pages kept "Project Invoices" selected.
   menu_item :payment_terms_analytics, only: :analytics
   menu_item :payment_terms_archived, only: :archived
+  menu_item :payment_terms_completed, only: :completed
 
   def index
     @contract_lines = PaymentTerms::ContractLine.where(project: @project).order(:name).includes(payments: :milestone)
@@ -151,6 +152,15 @@ class PaymentTermsController < ApplicationController
     render :my_projects
   end
 
+  # Same table as my_projects, for the projects whose status is Completed (and not archived yet). They are also on the
+  # all-projects list, which stays as it was.
+  def completed
+    @completed_view = true
+    @filters = my_projects_filter_params
+    assign_my_projects_data
+    render :my_projects
+  end
+
   # A richer, chart-driven analytics view over the same underlying data as
   # my_projects, tab-scoped by Project Manager: a PMO Director (or admin)
   # sees an "All Projects" tab plus one tab per real Project Manager found
@@ -164,11 +174,16 @@ class PaymentTermsController < ApplicationController
     is_director = pmo_director_or_admin?
     @currencies = PaymentTerms::ContractLine.distinct.pluck(:currency).sort
     @currencies = ["QAR"] if @currencies.empty?
-    @analytics_currency = params[:currency].presence_in(@currencies) || (@currencies.include?("QAR") ? "QAR" : @currencies.first)
+    # The first tab, All, is every project together in QAR; the others are one currency each, never summed together.
+    @analytics_currency = params[:currency].presence_in(@currencies) || "all"
+    @analytics_all = @analytics_currency == "all"
+    @analytics_unit = @analytics_all ? "QAR" : @analytics_currency
+    @qar_rates = qar_rates if @analytics_all
 
     # Only projects that actually bill in the selected currency -- QAR and
     # SAR figures are never summed together.
-    in_currency = PaymentTerms::ContractLine.where(currency: @analytics_currency).select(:project_id).distinct
+    billed = @analytics_all ? PaymentTerms::ContractLine.all : PaymentTerms::ContractLine.where(currency: @analytics_currency)
+    in_currency = billed.select(:project_id).distinct
     projects = Project.where(id: in_currency).to_a
     pm_by_project = project_manager_members_by_project(projects)
 
@@ -192,7 +207,8 @@ class PaymentTermsController < ApplicationController
 
     @scopes.each do |scope|
       active, archived = scope[:projects].partition(&:active?)
-      scope[:data] = build_analytics_scope_data(active, pm_by_project, account_managers, archived)
+      completed, running = active.partition { |project| project.status_code.to_s == "finished" }
+      scope[:data] = build_analytics_scope_data(active, pm_by_project, account_managers, archived, completed, running)
     end
     @has_any_scope_data = @scopes.any? { |s| s[:projects].any? }
   end
@@ -202,6 +218,7 @@ class PaymentTermsController < ApplicationController
   def export_my_projects
     @filters = params[:all].present? ? {} : my_projects_filter_params
     @archived_view = params[:archived].present?
+    @completed_view = params[:completed].present?
     assign_my_projects_data
 
     send_data PaymentTerms::MyProjectsExport.new(
@@ -210,14 +227,14 @@ class PaymentTermsController < ApplicationController
       account_managers: @account_managers,
       project_managers: @project_managers
     ).call,
-              filename: "pmo-#{@archived_view ? 'archived-projects' : 'projects'}-invoicing-details-#{Date.current.iso8601}.xlsx",
+              filename: "pmo-#{if @archived_view then 'archived-projects' elsif @completed_view then 'completed-projects' else 'projects' end}-invoicing-details-#{Date.current.iso8601}.xlsx",
               type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
   end
 
   private
 
   def payment_terms_layout
-    %w[my_projects analytics archived].include?(action_name) ? "global" : "base"
+    %w[my_projects analytics archived completed].include?(action_name) ? "global" : "base"
   end
 
   # PMO Director (and admin) sees every project's invoices regardless of
@@ -242,11 +259,31 @@ class PaymentTermsController < ApplicationController
                       .where(user_id: User.current.id, roles: { name: PaymentTerms::CreateInvoiceOverdueNotificationsJob::MANAGER_ROLE_NAMES })
                       .select(:project_id)
       archived.where(id: managed)
-    elsif pmo_director_or_admin?
-      Project.where(active: true, id: with_data)
+    elsif @completed_view
+      finished = Project.status_codes[:finished]
+      if pmo_director_or_admin?
+        Project.where(active: true, status_code: finished, id: with_data)
+      else
+        Project.allowed_to(current_user, :view_payment_terms).where(status_code: finished)
+      end
     else
-      Project.allowed_to(current_user, :view_payment_terms)
+      live = pmo_director_or_admin? ? Project.where(active: true, id: with_data) : Project.allowed_to(current_user, :view_payment_terms)
+      # ticking Archived in the Status filter brings the archived projects of the user in as well
+      return live unless @status_selection.include?("archived")
+
+      Project.where(id: live.select(:id)).or(Project.where(id: archived_projects_of_user(with_data).select(:id)))
     end
+  end
+
+  # the archived projects with payment terms the user may see: all for a PMO Director or admin, the managed ones for the others
+  def archived_projects_of_user(with_data)
+    archived = Project.where(active: false, id: with_data)
+    return archived if pmo_director_or_admin?
+
+    managed = Member.joins(:roles)
+                    .where(user_id: User.current.id, roles: { name: PaymentTerms::CreateInvoiceOverdueNotificationsJob::MANAGER_ROLE_NAMES })
+                    .select(:project_id)
+    archived.where(id: managed)
   end
 
   # Shared by my_projects and export_my_projects, both of which respect @filters (the export gets {} for "export all").
@@ -254,11 +291,16 @@ class PaymentTermsController < ApplicationController
   # BEFORE @filters narrows it, so choosing one filter never removes
   # options from another filter's own dropdown.
   def assign_my_projects_data
+    @status_selection = Array(@filters[:project_status]).map(&:to_s).reject(&:blank?)
     base_projects = visible_projects_for_my_projects.to_a
+    @archived_ids = base_projects.reject(&:active?).map(&:id)
     @account_managers = bulk_custom_field_values(base_projects, "Account Manager")
     @o_and_ds = bulk_custom_field_values(base_projects, "O&D")
     @project_managers = bulk_project_managers(base_projects)
     project_names = base_projects.index_by(&:id).transform_values(&:name)
+    @project_statuses = base_projects.to_h { |project| [project.id, project.status_code || "no_status"] }
+    @status_options = PaymentTermsHelper::PROJECT_STATUS_KEYS.map { |key| [helpers.payment_terms_project_status_label(key), key] }
+    @status_options << [t("payment_terms.filters.archived"), "archived"] unless @completed_view || @archived_view
 
     @project_options = project_names.values.uniq.sort
     @account_manager_options = @account_managers.values.compact.uniq.sort
@@ -269,6 +311,16 @@ class PaymentTermsController < ApplicationController
     visible_project_ids = filter_ids_by_text(visible_project_ids, @o_and_ds, @filters[:o_and_d])
     visible_project_ids = filter_ids_by_text(visible_project_ids, @account_managers, @filters[:account_manager])
     visible_project_ids = filter_ids_by_text(visible_project_ids, @project_managers, @filters[:project_manager])
+    if @status_selection.any?
+      # the values ticked in the Status filter: a status, Archived (the archived projects), or the older "active" of the links
+      # (not completed and not archived)
+      wanted = @status_selection - %w[archived active]
+      visible_project_ids = visible_project_ids.select do |id|
+        status = @project_statuses[id]
+        (@status_selection.include?("archived") && @archived_ids.include?(id)) || wanted.include?(status) ||
+          (@status_selection.include?("active") && status != "finished" && @archived_ids.exclude?(id))
+      end
+    end
 
     payments = PaymentTerms::Payment
                .joins(contract_line: :project)
@@ -335,7 +387,7 @@ class PaymentTermsController < ApplicationController
   # "all" scope), a closed/archived-projects summary, the full detail
   # table, and every year's monthly series pre-computed up front (so the
   # page's own year-nav buttons never need another request).
-  def build_analytics_scope_data(projects, pm_by_project, account_managers, archived_projects = [])
+  def build_analytics_scope_data(projects, pm_by_project, account_managers, archived_projects = [], completed_projects = [], running_projects = [])
     payments = live_payments_for(projects)
 
     total = payments.sum { |p| p.value.to_f }
@@ -394,13 +446,16 @@ class PaymentTermsController < ApplicationController
                                   .sort_by { |_, v| -v }
 
     archived = build_archived_data(archived_projects, pm_by_project)
+    # the same summary for the live projects that are Completed, and for the ones still running (not completed)
+    completed = build_archived_data(completed_projects, pm_by_project)
+    running = build_archived_data(running_projects, pm_by_project)
 
     {
       payment_count: payments.size, project_count: projects.size,
       total:, collected:, invoiced_awaiting:, not_invoiced:,
       overdue_count: overdue_payments.size, overdue_total: overdue_payments.sum { |p| p.value.to_f },
       due_total:, due_invoiced:, due_collected:,
-      this_month:, monthly_by_year:, by_project:, by_account_manager:, by_project_manager:, archived:
+      this_month:, monthly_by_year:, by_project:, by_account_manager:, by_project_manager:, archived:, completed:, running:
     }
   end
 
@@ -411,11 +466,19 @@ class PaymentTermsController < ApplicationController
     ids = projects.map(&:id)
     return [] if ids.empty?
 
-    PaymentTerms::Payment.live
-                         .joins(contract_line: :project)
-                         .where(payment_terms_contract_lines: { project_id: ids, currency: @analytics_currency })
-                         .includes(:contract_line)
-                         .to_a
+    scope = PaymentTerms::Payment.live.joins(contract_line: :project).where(payment_terms_contract_lines: { project_id: ids })
+    scope = scope.where(payment_terms_contract_lines: { currency: @analytics_currency }) unless @analytics_all
+    payments = scope.includes(:contract_line).to_a
+    return payments unless @analytics_all
+
+    # the All tab adds the currencies up, so each amount is turned into QAR first (in memory only, nothing is saved)
+    payments.each { |payment| payment.value = payment.value * @qar_rates.fetch(payment.contract_line.currency, 1.0) if payment.value }
+    payments
+  end
+
+  # QAR per unit of each currency, from the exchange-rate table the portfolio dashboard uses too
+  def qar_rates
+    ActiveRecord::Base.connection.select_rows("SELECT code, rate_to_qar FROM currency_rates").to_h { |code, rate| [code, rate.to_f] }
   end
 
   # Collection funnel for archived projects, kept apart from the live
@@ -511,7 +574,7 @@ class PaymentTermsController < ApplicationController
 
   def my_projects_filter_params
     params.fetch(:q, {}).permit(
-      :project, :o_and_d, :account_manager, :project_manager, :description, :value,
+      :project, :project_status, { project_status: [] }, :o_and_d, :account_manager, :project_manager, :description, :value,
       :invoiced, :expected_invoice_month, :collected, :expected_collection_month, :actual_collection_month,
       :invoice_number, :invoice_month, :comments,
       :currency, :hide_cancelled, :overdue

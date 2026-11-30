@@ -47,3 +47,4 @@
   </style>
 <% end %>
 <%= render "custom_branding/login_theme" if controller_path == "account" %>
+<%= render "custom_branding/gantt_theme" if %w[work_packages gantt/gantt].include?(controller_path) %>

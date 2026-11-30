@@ -28,35 +28,23 @@
 # See COPYRIGHT and LICENSE files for more details.
 #++
 
-# Purely date-based "expected completion" percentage: given today's date and
-# a work package's date range, how far through that range are we, regardless
-# of how much work has actually been reported done. This is deliberately
-# unrelated to +done_ratio+/percentageDone (which reflects actual, manually
-# reported progress) -- it answers "if this task were exactly on schedule,
-# what percentage of it should be done by now".
+# "Expected completion": how far through its schedule a work package should be today if everything ran exactly on plan,
+# regardless of how much work has actually been reported done. It is deliberately unrelated to +done_ratio+
+# (the actual, reported progress).
 #
-# For work packages with children (parent/summary tasks and, by the same
-# logic, the project as a whole via its top-level work packages),
-# derived_start_date/derived_due_date -- the min/max date across all
-# descendants -- are used instead of the work package's own start_date/
-# due_date, so the percentage always reflects the full span of the subtree
-# regardless of whether the parent happens to be manually or automatically
-# scheduled. Leaf work packages have no descendants, so derived_start_date/
-# derived_due_date naturally fall back to nil and we use their own dates.
+# It is computed the way MS Project computes its own % complete (see WorkPackages::ExpectedCompletionCalculator):
+# in working days, and for a parent / summary task as the length-weighted average of the real tasks under it, not as
+# "today's position inside the parent's overall date range" -- tasks that run one after the other would otherwise make
+# a summary look far ahead of where its own tasks are.
 module WorkPackages::ExpectedCompletion
-  # Returns an integer 0..100, or nil if there isn't enough date information
-  # (no start and/or due date anywhere in the relevant range) to compute it.
+  # Returns an integer 0..100, or nil if there isn't enough date information to compute it.
   def expected_completion
-    start = derived_start_date || start_date
-    due = derived_due_date || due_date
+    calculator = WorkPackages::ExpectedCompletionCalculator.new
 
-    return nil if start.nil? || due.nil?
-
-    today = Date.current
-
-    return 0 if today < start
-    return 100 if today >= due
-
-    ((today - start).to_f / (due - start).to_f * 100).round
+    if leaf?
+      calculator.percent_for_span(start_date, due_date)
+    else
+      calculator.for_work_package(self)
+    end
   end
 end

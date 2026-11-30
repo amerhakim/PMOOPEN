@@ -82,9 +82,10 @@ module Projects
     def main_static_filters
       static_filters [
         ProjectQueries::Static::ACTIVE,
+        ProjectQueries::Static::COMPLETED,
         current_user.logged? ? ProjectQueries::Static::MY : nil,
         current_user.logged? ? ProjectQueries::Static::FAVORITED : nil,
-        current_user.admin? ? ProjectQueries::Static::ARCHIVED : nil
+        current_user.admin? || Projects::ManagedArchived.scope(current_user).exists? ? ProjectQueries::Static::ARCHIVED : nil
       ].compact
     end
 

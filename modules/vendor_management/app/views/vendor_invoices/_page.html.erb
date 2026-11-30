@@ -93,10 +93,10 @@
     <span class="po-h-meta"><%= t("vendor_management.vendor_invoices.reg_meta", shown: invoices.size, total: overview.invoice_count) %></span></h2>
   <div class="po-panel">
     <% if global %>
-      <%= form_with url: vendor_management_vendor_invoices_overview_path, method: :get, local: true, html: { id: "vi-project-form" } do %>
+      <%= form_with url: request.path, method: :get, local: true, html: { id: "vi-project-form" } do %>
         <div class="po-filter" style="border-bottom:0; padding-bottom: 0;">
           <label class="form--label" for="vi-project"><%= t("vendor_management.vendor_invoices.col_project") %></label>
-          <select name="q[project_id]" id="vi-project" onchange="this.form.submit()">
+          <select name="q[project_id]" id="vi-project" data-vm-autosubmit>
             <option value=""><%= t("vendor_management.vendor_invoices.all_projects") %></option>
             <% projects.each do |p| %><option value="<%= p.id %>" <%= "selected" if @project_filter.to_s == p.id.to_s %>><%= p.name %></option><% end %>
           </select>
@@ -163,7 +163,7 @@
                 <td><% pills.each do |key, css| %><span class="po-pill <%= css %>"><%= t("vendor_management.po_invoices.state_#{key}") %></span> <% end %></td>
                 <td>
                   <% invoice.files.each do |file| %>
-                    <%= link_to file.filename.truncate(22), projects_vendor_management_po_invoice_file_download_path(po.project, file), class: "po-chip", title: file.filename %>
+                    <%= link_to file.filename.truncate(22), projects_vendor_management_po_invoice_file_download_path(po.project, file, inline: 1), target: "_blank", rel: "noopener", class: "po-chip", title: file.filename %>
                   <% end %>
                   <% if invoice.file_count.zero? %><span class="po-part"><%= t("vendor_management.vendor_invoices.reg_no_file") %></span><% end %>
                 </td>
@@ -206,7 +206,7 @@
           <li class="po-file">
             <span class="po-fi"><%= file.extension.delete(".").upcase.first(4) %></span>
             <div class="po-fmeta">
-              <%= link_to file.filename, projects_vendor_management_po_invoice_file_download_path(file.project, file) %>
+              <%= link_to file.filename, projects_vendor_management_po_invoice_file_download_path(file.project, file, inline: 1), target: "_blank", rel: "noopener" %>
               <span>
                 <% if global %><%= link_to file.project.name, project_overview_path(file.project) %> · <% end %>
                 <%= link_to po.po_number, projects_edit_vendor_management_purchase_order_path(file.project, po, anchor: "po-invoices") %> ·

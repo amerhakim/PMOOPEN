@@ -28,4 +28,11 @@ See COPYRIGHT and LICENSE files for more details.
 ++#%>
 <%= content_tag("turbo-frame", id: "project-custom-fields-sidebar") do %>
   <%= render(Overviews::ProjectCustomFields::SidePanelComponent.new(project: @project)) %>
+  <%# The start and the end of the project (payment_terms module), under the project attributes %>
+  <% if defined?(PaymentTerms::ProjectDatesSidePanelComponent) && User.current.allowed_in_project?(:view_project_dates, @project) %>
+    <%= render(OpenProject::Common::DividerComponent.new) %>
+    <%= render(Primer::OpenProject::SidePanel.new(spacious: true)) do |panel| %>
+      <% panel.with_section(PaymentTerms::ProjectDatesSidePanelComponent.new(project: @project)) %>
+    <% end %>
+  <% end %>
 <% end %>

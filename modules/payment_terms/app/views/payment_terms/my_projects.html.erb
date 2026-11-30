@@ -1,4 +1,6 @@
-<% page_title = @archived_view ? t("payment_terms.archived.title") : t("payment_terms.my_projects.title") %>
+<% page_title = @archived_view ? t("payment_terms.archived.title") : (@completed_view ? t("payment_terms.completed.title") : t("payment_terms.my_projects.title")) %>
+<% list_path = @archived_view ? payment_terms_archived_path : (@completed_view ? payment_terms_completed_path : my_payment_terms_path) %>
+<% show_status = !@archived_view %>
 <% html_title page_title %>
 
 <h2><%= page_title %></h2>
@@ -15,19 +17,25 @@
 <% if @archived_view %>
   <p style="color: #57606a; font-size: 13px; max-width: 760px;"><%= t("payment_terms.archived.note") %></p>
 <% end %>
+<% if @completed_view %>
+  <p style="color: #57606a; font-size: 13px; max-width: 760px;"><%= t("payment_terms.completed.note") %></p>
+<% end %>
 <% active_filters = @filters.to_h.compact_blank %>
 <p>
-  <%= render(Primer::Beta::Button.new(scheme: :primary, tag: :a, href: export_my_payment_terms_path(archived: (@archived_view ? 1 : nil), q: active_filters.presence))) do |btn| %>
+  <%= render(Primer::Beta::Button.new(scheme: :primary, tag: :a, href: export_my_payment_terms_path(archived: (@archived_view ? 1 : nil), completed: (@completed_view ? 1 : nil), q: active_filters.presence))) do |btn| %>
     <% btn.with_leading_visual_icon(icon: :download) %>
     <%= active_filters.any? ? t("payment_terms.my_projects.export_filtered_link", count: all_payments.size) : t("payment_terms.my_projects.export_link") %>
   <% end %>
   <% if active_filters.any? %>
-    <%= render(Primer::Beta::Button.new(tag: :a, href: export_my_payment_terms_path(archived: (@archived_view ? 1 : nil), all: 1))) do |btn| %>
+    <%= render(Primer::Beta::Button.new(tag: :a, href: export_my_payment_terms_path(archived: (@archived_view ? 1 : nil), completed: (@completed_view ? 1 : nil), all: 1))) do |btn| %>
       <% btn.with_leading_visual_icon(icon: :download) %>
       <%= t("payment_terms.my_projects.export_all_link") %>
     <% end %>
   <% end %>
   <% unless @archived_view %>
+    <% unless @completed_view %>
+      <%= link_to t("payment_terms.completed.title"), payment_terms_completed_path, style: "margin-left: 16px; font-size: 13px; font-weight: 600;" %>
+    <% end %>
     <%= link_to t("payment_terms.archived.title"), payment_terms_archived_path, style: "margin-left: 16px; font-size: 13px; font-weight: 600;" %>
   <% end %>
 </p>
@@ -45,19 +53,20 @@
   %>
   <p style="margin: 0 0 12px; padding: 8px 12px; background: #eef5fb; border: 1px solid #c9dff2; border-radius: 8px; font-size: 13px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
     <span><b><%= t("payment_terms.my_projects.showing") %></b> <%= parts.join(" · ").presence || t("payment_terms.my_projects.view_all") %></span>
-    <%= link_to t("payment_terms.my_projects.show_all"), (@archived_view ? payment_terms_archived_path : my_payment_terms_path), style: "font-weight: 600;" %>
+    <%= link_to t("payment_terms.my_projects.show_all"), list_path, style: "font-weight: 600;" %>
   </p>
 <% end %>
-<%= form_with url: (@archived_view ? payment_terms_archived_path : my_payment_terms_path), method: :get, local: true do %>
+<%= form_with url: list_path, method: :get, local: true do %>
   <% %i[currency hide_cancelled overdue].each do |key| %>
     <%= hidden_field_tag "q[#{key}]", @filters[key] if @filters[key].present? %>
   <% end %>
   <div class="generic-table--container">
     <div class="generic-table--results-container">
-      <table class="generic-table" style="table-layout: fixed; width: 100%; min-width: 1540px;">
+      <table class="generic-table" style="table-layout: fixed; width: 100%; min-width: <%= show_status ? 1624 : 1540 %>px;">
         <colgroup>
           <col style="width: 40px;">
           <col style="width: 120px;">
+          <% if show_status %><col style="width: 84px;"><% end %>
           <col style="width: 70px;">
           <col style="width: 110px;">
           <col style="width: 230px;">
@@ -74,7 +83,9 @@
         </colgroup>
         <thead>
           <tr>
-            <% %w[sn project o_and_d project_manager payment value invoiced expected_invoice_date collected expected_collection_date actual_collection_date invoice_number invoice_date comments account_manager].each do |column| %>
+            <% columns = %w[sn project o_and_d project_manager payment value invoiced expected_invoice_date collected expected_collection_date actual_collection_date invoice_number invoice_date comments account_manager] %>
+            <% columns.insert(2, "project_status") if show_status %>
+            <% columns.each do |column| %>
               <th style="white-space: normal; vertical-align: middle; text-align: center; line-height: 1.25; padding: 0;">
                 <div class="generic-table--sort-header-outer" style="display: flex; align-items: center; justify-content: center; height: auto; min-height: 40px; line-height: 1.25; padding: 4px 3px; white-space: normal; text-align: center;">
                   <div class="generic-table--sort-header" style="width: auto; min-width: 0; overflow: visible; text-overflow: clip; white-space: normal; line-height: 1.25; text-align: center; clear: none;">
@@ -95,6 +106,9 @@
                 <%= options_for_select([[t("payment_terms.filters.all"), ""]] + @project_options.map { |name| [name, name] }, @filters[:project]) %>
               </select>
             </td>
+            <% if show_status %>
+            <%= list_filter_multiselect(:project_status, @status_options, @status_selection, t("payment_terms.columns.project_status")) %>
+            <% end %>
             <td class="payment-terms--filter-cell" style="background-color: var(--bgColor-muted, #f6f8fa); border-bottom: 1px solid var(--borderColor-default, #d0d7de); padding: 4px 6px; vertical-align: middle;">
               <%= render(Primer::Alpha::TextField.new(name: "q[o_and_d]", label: t("payment_terms.columns.o_and_d"), visually_hide_label: true, value: @filters[:o_and_d], placeholder: t("payment_terms.columns.o_and_d"), full_width: true, size: :small)) %>
             </td>
@@ -146,7 +160,7 @@
         </thead>
         <tbody>
           <% if @payments_by_project.empty? %>
-            <tr class="generic-table--empty-row"><td colspan="15"><%= t("payment_terms.my_projects.no_payments") %></td></tr>
+            <tr class="generic-table--empty-row"><td colspan="<%= show_status ? 16 : 15 %>"><%= t("payment_terms.my_projects.no_payments") %></td></tr>
           <% else %>
             <% @payments_by_project.each_with_index do |(project, payments), project_index| %>
               <% payments.each_with_index do |payment, row_index| %>
@@ -155,6 +169,7 @@
                   <% if row_index.zero? %>
                     <td rowspan="<%= payments.size %>"><%= project_index + 1 %></td>
                     <td rowspan="<%= payments.size %>" style="white-space: normal; overflow-wrap: anywhere;"><%= project.active? || User.current.admin? ? link_to(project.name, projects_payment_terms_path(project)) : project.name %></td>
+                    <% if show_status %><td rowspan="<%= payments.size %>"><%= payment_terms_project_status_pill(@project_statuses[project.id]) %><% if @archived_ids.include?(project.id) %><span style="display: block; margin-top: 2px; font-size: 11px; color: #6e7781;"><%= t("payment_terms.filters.archived") %></span><% end %></td><% end %>
                     <td rowspan="<%= payments.size %>"><%= @o_and_ds[project.id] %></td>
                     <td rowspan="<%= payments.size %>">
                       <% Array(@project_managers[project.id]).each do |name| %>
@@ -189,4 +204,4 @@
   </div>
 <% end %>
 
-
+<%= render "payment_terms/filter_multiselect_script" %>

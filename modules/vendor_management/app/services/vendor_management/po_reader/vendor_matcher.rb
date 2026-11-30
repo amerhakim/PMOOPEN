@@ -1,7 +1,7 @@
 module VendorManagement
   module PoReader
     # Finds the vendor in the Vendor Master that a supplier name on a PO most
-    # likely means ("GULF IT NETWORK DISTRIBUTION FZ LLC" ~ "Gulf IT Network
+    # likely means ("BLUEWAVE IT NETWORK DISTRIBUTION FZ LLC" ~ "Bluewave IT Network
     # Distribution"). Pure string work so it is fast and predictable.
     class VendorMatcher
       NOISE = %w[llc wll w l l fz fze fzc fzco co company ltd limited inc est establishment trading the and for of qatar].freeze

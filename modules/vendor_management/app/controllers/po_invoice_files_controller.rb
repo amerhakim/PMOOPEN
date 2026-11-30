@@ -1,4 +1,6 @@
 class PoInvoiceFilesController < ApplicationController
+  include FileDelivery
+
   before_action :find_project
   before_action :authorize
   before_action :find_file, only: %i[download destroy attach]
@@ -30,8 +32,7 @@ class PoInvoiceFilesController < ApplicationController
   end
 
   def download
-    send_data @file.data, filename: @file.filename, type: @file.content_type.presence || "application/octet-stream",
-                          disposition: "attachment"
+    send_stored_file(@file.data, @file.filename, @file.content_type)
   end
 
   # Moves a file that belongs to no invoice yet to one of the PO's invoices

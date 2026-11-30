@@ -20,6 +20,6 @@
   <div>
     <div class="po-k"><%= t("vendor_management.purchase_orders.remaining_in_po") %></div>
     <div class="po-v"><%= money.call(po.remaining_in_po) %><small><%= po.currency %></small></div>
-    <span class="po-pill <%= { 'paid' => 'good', 'partially_paid' => 'warn' }[po.payment_status] %>" style="margin-top:12px"><%= po.payment_status.humanize %></span>
+    <span class="po-pill <%= { 'paid' => 'good', 'partially_paid' => 'warn' }[po.payment_status] %>" style="margin-top:12px"><%= VendorManagement::PurchaseOrder.status_label(po.payment_status) %></span>
   </div>
 </div>

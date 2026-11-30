@@ -222,7 +222,7 @@ module VendorManagement
         text.strip.gsub(/\A[|{\[(_]+|[|}\])]+\z/, "")
       end
 
-      # SKU-looking tokens ("908-000462-003-" + "000") are the part number; the
+      # SKU-looking tokens ("100-000001-000-" + "000") are the part number; the
       # serial column ("1", "2") is dropped; everything else is description.
       # OCR debris around a word: ruled-line marks, and a stray letter before a bar ("T|VCF-CLD-FND-A")
       def clean_token(text)

@@ -25,11 +25,18 @@ module MsProjectImport
     # work package types enabled at all, and then no task can be created.
     DEFAULT_TYPE_NAMES = ["Task", "Milestone", "Summary task", "Risk", "Issue", "Action", "Decision"].freeze
 
+    # All or nothing: when one task cannot be created, or ends up under the wrong parent, the whole import is rolled back and
+    # says why, instead of leaving a half-imported plan that looks like a success.
     def call
+      ActiveRecord::Base.transaction { import_everything }
+    end
+
+    def import_everything
       id_map = {}
       original_schedule = {}
       tasks_created = 0
       @first_error = nil
+      @failures = []
 
       ensure_project_types
 
@@ -46,9 +53,15 @@ module MsProjectImport
       if tasks_created.zero? && tasks.any?
         raise "No task could be created in this project#{": #{@first_error}" if @first_error}"
       end
+      if @failures.any?
+        raise "#{@failures.size} of #{tasks.size} tasks could not be created, so nothing was imported: #{@failures.first(3).join('; ')}"
+      end
+
+      verify_hierarchy!(id_map)
 
       relations_created = create_relations(id_map)
       restore_original_schedule(original_schedule)
+      id_map.each { |uid, wp| apply_duration(wp, tasks_by_uid[uid]) }
       remember_tasks(id_map)
 
       { tasks_created:, relations_created: }
@@ -58,15 +71,40 @@ module MsProjectImport
 
     def tasks_in_file = tasks
 
+    def tasks_by_uid = @tasks_by_uid ||= tasks.index_by { |task| task[:unique_id] }
+
+    # The duration the file shows, in working days of the plan's own calendar. OpenProject counts the days between the two dates
+    # (its calendar differs from the plan's), so without this the Duration column would not match the file. Milestones keep
+    # OpenProject's own one day.
+    def duration_days_for(task)
+      seconds = task[:duration]
+      return nil if seconds.nil? || (task[:milestone] && !task[:summary])
+
+      days = (seconds.to_f / SECONDS_PER_WORKDAY).round
+      days = 1 if days < 1 && seconds.to_f.positive?
+      days
+    end
+
+    # Puts the file's duration on a work package; returns true when it changed anything.
+    def apply_duration(wp, task)
+      days = task && duration_days_for(task)
+      return false if days.nil? || WorkPackage.where(id: wp.id).pick(:duration) == days
+
+      WorkPackage.where(id: wp.id).update_all(duration: days)
+      true
+    end
+
     def done_ratio_for(task)
       settable_done_ratio?(task) ? task[:percent_complete].round : nil
     end
 
     def type_name_for(task)
-      if task[:milestone]
-        TYPE_NAME_FOR_MILESTONE
-      elsif task[:summary]
+      # A task with sub-tasks is always a summary task, even when the plan also flags it as a milestone: a milestone cannot
+      # hold children, so every task below it would be lost.
+      if task[:summary]
         TYPE_NAME_FOR_SUMMARY
+      elsif task[:milestone]
+        TYPE_NAME_FOR_MILESTONE
       else
         TYPE_NAME_DEFAULT
       end
@@ -108,6 +146,7 @@ module MsProjectImport
              .call(**attributes, send_notifications: false)
 
       unless call.success?
+        (@failures ||= []) << "#{task[:name]} (#{call.errors.full_messages.to_sentence})"
         @first_error ||= call.errors.full_messages.to_sentence
         Rails.logger.warn(
           "MsProjectImport: skipped task #{task[:unique_id]} (#{task[:name]}): #{call.errors.full_messages.join(', ')}"
@@ -236,6 +275,18 @@ module MsProjectImport
       end
 
       created
+    end
+
+    # Every task must sit under the work package of its own parent task (or at the top when its parent is the project row).
+    def verify_hierarchy!(id_map)
+      wrong = tasks.filter_map do |task|
+        wp = id_map[task[:unique_id]]
+        next unless wp
+
+        expected = id_map[task[:parent_task_unique_id]]
+        task[:name].to_s.strip if WorkPackage.where(id: wp.id).pick(:parent_id) != expected&.id
+      end
+      raise "#{wrong.size} tasks ended up under the wrong parent (#{wrong.first(3).join(', ')}), so nothing was imported" if wrong.any?
     end
 
     # Remembers which work package each task became, for a later import of the same file name.

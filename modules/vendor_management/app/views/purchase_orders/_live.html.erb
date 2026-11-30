@@ -104,6 +104,11 @@
     // delivery boxes save as they are ticked
     document.addEventListener("change", function (e) {
       var box = e.target;
+      // a control marked data-vm-autosubmit sends its form as soon as it changes (a filter, a chosen file)
+      if (box.matches && box.matches("[data-vm-autosubmit]") && box.form) {
+        if (box.type !== "file" || box.files.length) box.form.requestSubmit();
+        return;
+      }
       if (box.matches && box.matches('input[type=checkbox][form="line_items_delivery_form"]')) {
         var f = document.getElementById("line_items_delivery_form");
         if (f) f.requestSubmit();

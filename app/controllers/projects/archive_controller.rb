@@ -33,7 +33,9 @@ class Projects::ArchiveController < ApplicationController
 
   before_action :find_project_including_archived
   before_action :authorize, only: %i[create dialog]
-  before_action :require_admin, only: [:destroy]
+  before_action :require_admin_or_manager_of_archived, only: [:destroy]
+  # the check above is not one the framework recognises by name
+  authorization_checked! :destroy
 
   def create
     change_status_action(:archive)
@@ -48,6 +50,13 @@ class Projects::ArchiveController < ApplicationController
   end
 
   private
+
+  # unarchive: an administrator, or the project manager of that archived project
+  def require_admin_or_manager_of_archived
+    return if current_user.admin? || Projects::ManagedArchived.manages?(current_user, @project)
+
+    require_admin
+  end
 
   def find_project_including_archived
     # The visible scope filters out archived projects, but here we want to explicitly unarchive them.

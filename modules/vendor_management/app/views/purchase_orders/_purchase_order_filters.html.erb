@@ -37,7 +37,7 @@
     <div>
       <label class="form--label" for="q_payment_status"><%= t("vendor_management.po_filters.payment_status") %></label><br>
       <%= select_tag "q[payment_status]",
-                      options_for_select([[t("vendor_management.po_filters.all"), ""]] + VendorManagement::PurchaseOrder::PAYMENT_STATUSES.map { |s| [s.humanize, s] }, filters[:payment_status]),
+                      options_for_select([[t("vendor_management.po_filters.all"), ""]] + VendorManagement::PurchaseOrder::PAYMENT_STATUSES.map { |s| [VendorManagement::PurchaseOrder.status_label(s), s] }, filters[:payment_status]),
                       id: "q_payment_status", class: "form--select", style: "width:130px;" %>
     </div>
     <div style="display:flex; gap:8px;">

@@ -1,0 +1,21 @@
+<%= javascript_tag nonce: true do %>
+  (function () {
+    if (window.ptMultiselectReady) return;
+    window.ptMultiselectReady = true;
+    document.addEventListener("click", function (event) {
+      document.querySelectorAll("details.payment-terms--filter-multi[open]").forEach(function (d) { if (!d.contains(event.target)) d.removeAttribute("open"); });
+    });
+    document.addEventListener("change", function (event) {
+      var box = event.target;
+      var details = box.closest && box.closest("details.payment-terms--filter-multi");
+      if (!details || box.type !== "checkbox") return;
+      var values = details.querySelectorAll("input[type=checkbox]:not([data-select-all])");
+      var all = details.querySelector("input[data-select-all]");
+      if (box === all) {
+        values.forEach(function (v) { v.checked = all.checked; });
+      } else if (all) {
+        all.checked = Array.prototype.every.call(values, function (v) { return v.checked; });
+      }
+    });
+  })();
+<% end %>

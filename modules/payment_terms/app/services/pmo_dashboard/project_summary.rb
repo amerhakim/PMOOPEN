@@ -20,6 +20,7 @@ module PmoDashboard
 
     def call
       phases = phase_summaries
+      expected_completion_percent = expected_percent
 
       {
         project: @project,
@@ -32,7 +33,7 @@ module PmoDashboard
         planned_hours: planned_hours.round(1),
         actual_hours: actual_hours.round(1),
         phases:,
-        expected_completion_percent: date_based_percent(start_date, end_date),
+        expected_completion_percent:,
         actual_completion_percent: overall_actual_percent(phases),
         severity: severity_counts,
         resolved_count:,
@@ -163,14 +164,17 @@ module PmoDashboard
       (values.sum.to_f / values.size).round
     end
 
-    def date_based_percent(start, finish)
-      return nil if start.nil? || finish.nil?
-
-      today = Date.current
-      return 0 if today < start
-      return 100 if today >= finish || finish == start
-
-      ((today - start).to_f / (finish - start).to_f * 100).round
+    # The project's Expected %, built the way MS Project builds its own % complete: the real (lowest-level) tasks,
+    # each counted in working days and weighted by its own length -- not today's position inside the project's overall
+    # date range, which overstates it whenever the tasks run one after the other.
+    def expected_percent
+      parent_ids = @project.work_packages.where.not(parent_id: nil).select(:parent_id)
+      rows = delivery_work_packages.where.not(id: parent_ids)
+                                   .joins(:type).where(types: { is_milestone: false })
+                                   .where.not(start_date: nil).where.not(due_date: nil)
+                                   .pluck(:start_date, :due_date)
+      calculator = WorkPackages::ExpectedCompletionCalculator.new
+      calculator.percent_for_rows(rows) || calculator.percent_for_span(start_date, end_date)
     end
 
     def severity_counts

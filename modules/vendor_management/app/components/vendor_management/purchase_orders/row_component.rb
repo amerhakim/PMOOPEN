@@ -84,7 +84,7 @@ module VendorManagement
 
       def badge(status)
         bg, fg = BADGE_COLORS.fetch(status, %w[#F6F8FA #57606A])
-        content_tag(:span, status.humanize,
+        content_tag(:span, VendorManagement::PurchaseOrder.status_label(status),
                     style: "background:#{bg}; color:#{fg}; padding:2px 8px; border-radius:10px; " \
                            "font-size:12px; font-weight:600; white-space:nowrap;")
       end

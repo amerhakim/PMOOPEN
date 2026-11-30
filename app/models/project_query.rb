@@ -79,7 +79,8 @@ class ProjectQuery < ApplicationRecord
       # Directly appending the .visible scope adds a
       # distinct which then requires every column used e.g. for ordering
       # to be in select.
-      super.where(id: Project.visible)
+      managed_archived = Projects::ManagedArchived.scope(User.current).select(:id)
+      super.where(id: Project.visible).or(super.where(id: managed_archived))
     end
   end
 

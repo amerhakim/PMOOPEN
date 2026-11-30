@@ -1,0 +1,33 @@
+<%# The look of the Gantt chart (the work packages timeline): soft rounded bars without outlines, a quiet grid, grey
+    links, a teal "today" line. Plain CSS on the classes the chart already renders -- no logic, no script, no effects
+    that cost drawing time. Task bars are pale, phases (summary tasks) are deeper, milestones amber; the colours are
+    set per type here, so the type colours of the rest of the system stay as they are.
+    This block is written into the page before the chart's own styles (and the type colours, which are
+    !important) are loaded, so every rule has to be !important to win, as in the rest of this module. %>
+<% type_ids = Rails.cache.fetch("custom_branding/gantt_type_ids/v1", expires_in: 10.minutes) do
+     { task: Type.where(name: "Task").pluck(:id), summary: Type.where(name: "Summary task").pluck(:id),
+       milestone: Type.where(name: "Milestone").pluck(:id) }
+   end %>
+<style type="text/css">
+  .timeline-element.bar { height: 14px !important; border-radius: 5px !important; }
+  .timeline-element.bar .timeline-element--bg { border: 0 !important; border-radius: inherit !important; }
+  .timeline-element.milestone .diamond { box-sizing: border-box !important; border: 2px solid var(--body-background, #fff) !important; border-radius: 3px !important; }
+  .timeline-element.relation-line { background-color: var(--fgColor-muted, #94a3b8) !important; }
+  .timeline-element .children-duration-bar { border-color: var(--borderColor-emphasis, #cbd5e1) !important; border-radius: 2px 2px 0 0 !important; }
+  .timeline-element .labelLeft,
+  .timeline-element .labelRight { color: var(--fgColor-muted, #9ca3af) !important; font-size: 11px !important; }
+  .timeline-element .labelFarRight { color: var(--fgColor-muted, #6b7280) !important; font-size: 12px !important; font-style: normal !important; }
+  .wp-timeline--grid-element { border-right-color: var(--borderColor-muted, #f0f2f5) !important; }
+  .wp-timeline--grid-element.wp-timeline--grid-element_highlight { border-right-color: var(--borderColor-default, #e1e5ea) !important; }
+  .wp-timeline--grid-element.wp-timeline--non-working-day,
+  .wp-timeline--non-working-day { background-color: var(--bgColor-muted, #f8f9fb) !important; }
+  #wp-timeline-static-element-today-line { border-left: 2px solid #0d9488 !important; }
+  .wp-timeline--header-element { color: var(--fgColor-muted, #6b7280) !important; font-size: 10px !important; }
+  .wp-timeline--header-element.wp-timeline--header-top-bold-element { color: var(--fgColor-default, #111827) !important; font-size: 11px !important; }
+  <% { task: "#a9cbfb", summary: "#5b5bd6", milestone: "#f59e0b" }.each do |kind, colour| %>
+    <% type_ids[kind].each do |id| %>
+      .timeline-element .timeline-element--bg.__hl_background_type_<%= id %>,
+      .timeline-element .diamond.__hl_background_type_<%= id %> { background: <%= colour %> !important; }
+    <% end %>
+  <% end %>
+</style>

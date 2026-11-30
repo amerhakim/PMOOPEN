@@ -1,0 +1,161 @@
+<% html_title t("vendor_management.customer_documents.page_title") %>
+
+<%=
+  render(Primer::OpenProject::PageHeader.new) do |header|
+    header.with_title { t("vendor_management.customer_documents.page_title") }
+    header.with_breadcrumbs([t("vendor_management.customer_documents.page_title")])
+  end
+%>
+
+<%= render "purchase_orders/po_page_styles" %>
+<%= render "purchase_orders_overview/card_styles" %>
+
+<% kinds = VendorManagement::CustomerDocument::KINDS %>
+<% pill = { "contract" => "good", "lpo" => "", "financial_proposal" => "", "technical_proposal" => "", "other" => "" } %>
+<% icon = {
+     file: '<path d="M4 1.5h5l3 3V14.5H4z"/><path d="M9 1.5v3h3"/>',
+     doc: '<path d="M4 1.5h5l3 3V14.5H4z"/><path d="M9 1.5v3h3"/><path d="M6 8h4"/><path d="M6 10.5h4"/>',
+     clip: '<path d="M10.5 4.5L5.6 9.4a1.6 1.6 0 0 0 2.3 2.3l5-5a3 3 0 0 0-4.2-4.3L3.6 7.4a4.4 4.4 0 0 0 6.2 6.2"/>'
+   } %>
+<% svg = ->(name) { content_tag(:svg, icon.fetch(name).html_safe, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true") } %>
+
+<div class="po-page" data-vm-live="cd">
+  <p class="po-sub"><%= t("vendor_management.customer_documents.page_intro") %></p>
+
+  <div class="po-cards" style="margin-top: 14px;">
+    <div class="po-card <%= @counts["contract"].to_i.positive? ? "green" : "coral" %>">
+      <div class="po-card-k"><%= svg.call(:doc) %><%= t("vendor_management.customer_documents.kind_contract") %></div>
+      <div class="po-card-v"><%= @counts["contract"].to_i %></div>
+      <% unless @counts["contract"].to_i.positive? %><div class="po-card-s"><%= t("vendor_management.customer_documents.contract_missing") %></div><% end %>
+    </div>
+    <div class="po-card indigo">
+      <div class="po-card-k"><%= svg.call(:file) %><%= t("vendor_management.customer_documents.kind_lpo") %></div>
+      <div class="po-card-v"><%= @counts["lpo"].to_i %></div>
+    </div>
+    <div class="po-card blue">
+      <div class="po-card-k"><%= svg.call(:file) %><%= t("vendor_management.customer_documents.kind_financial_proposal") %></div>
+      <div class="po-card-v"><%= @counts["financial_proposal"].to_i %></div>
+    </div>
+    <div class="po-card teal">
+      <div class="po-card-k"><%= svg.call(:file) %><%= t("vendor_management.customer_documents.kind_technical_proposal") %></div>
+      <div class="po-card-v"><%= @counts["technical_proposal"].to_i %></div>
+    </div>
+    <div class="po-card grey">
+      <div class="po-card-k"><%= svg.call(:clip) %><%= t("vendor_management.customer_documents.kind_other") %></div>
+      <div class="po-card-v"><%= @counts["other"].to_i %></div>
+    </div>
+  </div>
+
+  <% if @can_manage %>
+    <h2 class="po-h"><%= t("vendor_management.customer_documents.upload") %></h2>
+    <div class="po-panel">
+      <%= form_with url: projects_vendor_management_customer_documents_create_path(@project), method: :post, multipart: true, local: true, data: { turbo: false } do %>
+        <div class="po-pad" style="padding-bottom: 0; display: flex; flex-wrap: wrap; gap: 14px;">
+          <div>
+            <label class="form--label" for="cd-kind"><%= t("vendor_management.customer_documents.col_type") %></label><br>
+            <select name="kind" id="cd-kind">
+              <% kinds.each do |kind| %><option value="<%= kind %>"><%= t("vendor_management.customer_documents.kind_#{kind}") %></option><% end %>
+            </select>
+          </div>
+          <div style="flex: 1 1 260px; max-width: 460px;">
+            <label class="form--label" for="cd-reference"><%= t("vendor_management.customer_documents.col_reference") %></label><br>
+            <input type="text" name="reference" id="cd-reference" maxlength="120" style="width: 100%;" placeholder="<%= t("vendor_management.customer_documents.reference_hint") %>">
+          </div>
+        </div>
+        <div class="po-drop" data-po-dropzone>
+          <p><strong><%= t("vendor_management.customer_documents.drop_here") %></strong> <%= t("vendor_management.customer_documents.drop_hint") %></p>
+          <label class="button -highlight" for="cd-files" style="margin:0; cursor:pointer;"><%= t("vendor_management.customer_documents.choose_files") %></label>
+          <input id="cd-files" type="file" name="files[]" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.gif,.webp,.tif,.tiff,application/pdf,image/*" hidden>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+
+  <h2 class="po-h"><%= t("vendor_management.customer_documents.uploaded_files") %></h2>
+  <div class="po-panel">
+    <div class="po-filter">
+      <select id="cd-filter" aria-label="<%= t("vendor_management.customer_documents.col_type") %>">
+        <option value=""><%= t("vendor_management.customer_documents.all_types") %></option>
+        <% kinds.each do |kind| %><option value="<%= kind %>"><%= t("vendor_management.customer_documents.kind_#{kind}") %></option><% end %>
+      </select>
+      <input type="search" id="cd-search" placeholder="<%= t("vendor_management.customer_documents.search") %>" aria-label="<%= t("vendor_management.customer_documents.search") %>">
+    </div>
+    <div id="cd-list">
+      <% if @documents.empty? %>
+        <div class="po-empty"><%= t("vendor_management.customer_documents.none_yet") %></div>
+      <% else %>
+        <div style="overflow-x: auto;">
+          <table class="po-table">
+            <thead>
+              <tr>
+                <th><%= t("vendor_management.customer_documents.col_type") %></th>
+                <th><%= t("vendor_management.customer_documents.col_reference") %></th>
+                <th><%= t("vendor_management.customer_documents.col_uploaded") %></th>
+                <th><%= t("vendor_management.customer_documents.col_file") %></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @documents.each do |doc| %>
+                <tr data-name="<%= [doc.filename, doc.reference].compact.join(" ").downcase %>" data-kind="<%= doc.kind %>">
+                  <td class="nw"><span class="po-pill <%= pill[doc.kind] %>"><%= t("vendor_management.customer_documents.kind_#{doc.kind}") %></span></td>
+                  <td><%= doc.reference.presence || "-" %></td>
+                  <td style="color: var(--po-muted); font-size: 13px;"><%= doc.uploaded_by&.name %><br><%= l(doc.created_at.to_date, format: :long) %> &middot; <%= number_to_human_size(doc.byte_size) %></td>
+                  <td>
+                    <div style="display: flex; align-items: center; gap: 10px; justify-content: space-between;">
+                      <span style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                        <span class="po-fi" style="width: 30px; height: 34px; flex: none;"><%= doc.extension.delete(".").upcase.first(4) %></span>
+                        <%= link_to doc.filename, projects_vendor_management_customer_document_download_path(@project, doc, inline: 1), target: "_blank", rel: "noopener", style: "font-weight: 600; overflow-wrap: anywhere;" %>
+                      </span>
+                      <div class="po-cell">
+                        <div class="po-rowact">
+                          <%= link_to render("purchase_orders/icon", name: :download), projects_vendor_management_customer_document_download_path(@project, doc), title: t("vendor_management.customer_documents.download"), "aria-label": t("vendor_management.customer_documents.download") %>
+                          <% if @can_manage %>
+                            <button type="button" class="po-ib danger" data-po-confirm-open title="<%= t(:button_delete) %>" aria-label="<%= t(:button_delete) %>"><%= render("purchase_orders/icon", name: :delete) %></button>
+                          <% end %>
+                        </div>
+                        <% if @can_manage %>
+                          <div class="po-confirm" role="alert">
+                            <%= t("vendor_management.customer_documents.delete_q") %>
+                            <%= button_to t(:button_delete), projects_vendor_management_customer_document_destroy_path(@project, doc), method: :delete, class: "go", form: { data: { turbo: false } } %>
+                            <button type="button" data-po-confirm-cancel><%= t("vendor_management.po_page.keep") %></button>
+                          </div>
+                        <% end %>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+        <div class="po-empty" id="cd-none" hidden><%= t("vendor_management.customer_documents.no_match") %></div>
+      <% end %>
+    </div>
+  </div>
+</div>
+
+<%= javascript_tag nonce: true do %>
+  (function () {
+    document.addEventListener("click", function (e) {
+      var ask = e.target.closest("[data-po-confirm-open]");
+      if (ask) { ask.closest(".po-cell").classList.add("confirming"); return; }
+      var keep = e.target.closest("[data-po-confirm-cancel]");
+      if (keep) keep.closest(".po-cell").classList.remove("confirming");
+    });
+    function apply() {
+      var search = document.getElementById("cd-search"), filter = document.getElementById("cd-filter");
+      if (!search) return;
+      var q = search.value.toLowerCase(), k = filter.value, shown = 0;
+      document.querySelectorAll("#cd-list tr[data-kind]").forEach(function (row) {
+        var ok = (!q || row.getAttribute("data-name").indexOf(q) > -1) && (!k || row.getAttribute("data-kind") === k);
+        row.hidden = !ok; if (ok) shown++;
+      });
+      var none = document.getElementById("cd-none"); if (none) none.hidden = shown !== 0;
+    }
+    document.addEventListener("input", function (e) { if (e.target.id === "cd-search") apply(); });
+    document.addEventListener("change", function (e) { if (e.target.id === "cd-filter") apply(); });
+    document.addEventListener("vm:swapped", apply);
+  })();
+<% end %>
+
+<%= render "purchase_orders/live" %>

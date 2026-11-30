@@ -5,10 +5,13 @@
   .card { background: #fff; border: 1px solid #e3e7ee; border-radius: 12px; box-shadow: 0 1px 2px rgba(16,24,40,0.04), 0 2px 8px rgba(16,24,40,0.05); }
   .kpi-card { position: relative; overflow: hidden; }
   a.kpi-link { display: block; color: inherit; text-decoration: none; border-radius: 12px; }
-  a.kpi-link .kpi-card { height: 100%; transition: box-shadow .15s ease, transform .15s ease; }
-  a.kpi-link:hover .kpi-card { box-shadow: 0 4px 14px rgba(31, 35, 40, .14); transform: translateY(-1px); }
+  a.kpi-link .kpi-card, a.kpi-link .kpi-hover { height: 100%; transition: box-shadow .15s ease, transform .15s ease; }
+  a.kpi-link:hover .kpi-card, a.kpi-link:hover .kpi-hover { box-shadow: 0 4px 14px rgba(31, 35, 40, .14); transform: translateY(-1px); }
+  a.kpi-link.kpi-link-fill { display: flex; }
+  a.kpi-link.kpi-link-fill .kpi-hover { height: auto; flex: 1 1 auto; }
   a.kpi-link:focus-visible { outline: 3px solid rgba(31, 95, 153, .45); outline-offset: 2px; }
-  @media (prefers-reduced-motion: reduce) { a.kpi-link .kpi-card { transition: none; } a.kpi-link:hover .kpi-card { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { a.kpi-link .kpi-card, a.kpi-link .kpi-hover { transition: none; } a.kpi-link:hover .kpi-card, a.kpi-link:hover .kpi-hover { transform: none; } }
+  @media (max-width: 1180px) { .kpi-row2 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } .kpi-row2 > :first-child { grid-column: 1 / -1; } }
   .kpi-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--accent, #2563eb); }
   table.pt-table { width: 100%; border-collapse: collapse; font-size: 13px; }
   table.pt-table th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; color: #57606a; padding: 8px 10px; border-bottom: 2px solid #eaeef2; }
@@ -35,12 +38,16 @@
 
     <% if @currencies.size > 1 %>
       <div class="tabs-wrap" style="margin: 14px 12px 0 0;">
+        <%= link_to t("payment_terms.analytics.all_currencies_tab"), payment_terms_analytics_path(currency: "all"), class: "tab-btn", data: { active: @analytics_all.to_s }, style: "text-decoration: none; display: inline-block;" %>
         <% @currencies.each do |cur| %>
           <%= link_to cur, payment_terms_analytics_path(currency: cur), class: "tab-btn", data: { active: (cur == @analytics_currency).to_s }, style: "text-decoration: none; display: inline-block;" %>
         <% end %>
       </div>
     <% end %>
 
+    <% if @analytics_all && @currencies.size > 1 %>
+      <p style="margin: 8px 0 0; font-size: 12px; color: #57606a;"><%= t("payment_terms.analytics.all_currencies_note", rates: @qar_rates.except("QAR").map { |code, rate| "1 #{code} = #{rate} QAR" }.join(", ")) %></p>
+    <% end %>
     <% if @scopes.size > 1 %>
       <div class="tabs-wrap" style="margin: 14px 0;">
         <% @scopes.each_with_index do |scope, i| %>

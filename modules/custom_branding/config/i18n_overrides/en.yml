@@ -1,0 +1,20 @@
+# Words of the core that this system says differently. Loaded last (see CustomBranding::Engine), because the core s own
+# locale file is read again after every module's.
+#
+# The project status "finished" is called "Completed" wherever it is shown. The stored value (finished) and every filter,
+# query and link that uses it stay as they are; only the words change. The second key is the one the browser side reads
+# (the status widget on a project page).
+en:
+  activerecord:
+    attributes:
+      project:
+        status_codes:
+          finished: "Completed"
+  js:
+    grid:
+      widgets:
+        project_status:
+          finished: "Completed"
+  projects:
+    lists:
+      completed: "Completed projects"

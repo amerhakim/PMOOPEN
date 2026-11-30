@@ -142,6 +142,20 @@ RSpec.describe WorkPackagesController do
         end
 
         context "with a project" do
+          it "opens the whole plan of the project" do
+            expect(response).to redirect_to(
+              project_work_packages_path(
+                project,
+                WorkPackages::DefaultQueryGeneratorService.new(with_project: project).call(query_key: :full_plan)
+                                                          .slice(:query_props, :name)
+              )
+            )
+          end
+        end
+
+        context "with a project and a view of its own" do
+          let(:call_action) { get("index", params: { project_id: project.id, work_package_default: true }) }
+
           it "renders the index template" do
             expect(response).to render_template("work_packages/index")
           end

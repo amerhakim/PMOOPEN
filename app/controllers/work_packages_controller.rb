@@ -54,6 +54,8 @@ class WorkPackagesController < ApplicationController
   def index
     respond_to do |format|
       format.html do
+        return redirect_to_full_plan if open_plain_project_list?
+
         render :index,
                locals: { query: @query, project: @project, menu_name: project_or_global_menu },
                layout: "angular/angular"
@@ -264,6 +266,20 @@ class WorkPackagesController < ApplicationController
         .includes(:user)
         .order(order).to_a
     end
+  end
+
+  # A project's work packages page, opened without any view chosen, shows the whole plan (the "All open" entry of the
+  # menu and every link that carries a view of its own still open what they name).
+  def open_plain_project_list?
+    @project.present? && params[:state].blank? && request.query_parameters.empty? &&
+      request.path.chomp("/").end_with?("/work_packages")
+  end
+
+  def redirect_to_full_plan
+    redirect_to project_work_packages_path(
+      @project,
+      WorkPackages::DefaultQueryGeneratorService.new(with_project: @project).call(query_key: :full_plan).slice(:query_props, :name)
+    )
   end
 
   def index_redirect_path
