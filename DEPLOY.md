@@ -1,4 +1,4 @@
-# Deploying PMO OpenProject
+# Deploying DivePM
 
 This repository is OpenProject 17.7 with the PMO modules added on top. The whole stack builds from this repository and
 runs with Docker Compose on any Linux server or cloud VM.
@@ -11,7 +11,7 @@ runs with Docker Compose on any Linux server or cloud VM.
 | `modules/vendor_management` | Vendors, purchase orders (PDF export, line items, approvals), vendor invoices, delivery notes, AI purchase-order and invoice readers |
 | `modules/ms_project_import` | Imports MS Project files into work packages; importing the same file name again applies only what changed. Also keeps the work package status in step with % complete |
 | `modules/raid_log` | Risks, issues, actions and decisions with an AI assistant |
-| `modules/custom_branding` | Login page and header branding |
+| `modules/custom_branding` | The DivePM sign-in page, logo and colours. Administration > Custom Branding changes the header logo and the colours; the sign-in pictures are in `modules/custom_branding/login_assets` |
 | `modules/impersonation` | Administrators can act as another user |
 
 ## Requirements

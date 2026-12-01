@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 276 58" width="276" height="58" role="img" aria-label="DivePM">
+<g transform="translate(0 3) scale(.5417)">
+<path d="M12 8H48C74 8 90 26 90 48C90 70 74 88 48 88H12Q8 88 8 84V12Q8 8 12 8Z" fill="#FFFFFF"/>
+<rect x="19" y="23" width="33" height="11" rx="5.5" fill="#2FA3B5"/>
+<rect x="31" y="42" width="35" height="11" rx="5.5" fill="#17708F"/>
+<rect x="43" y="61" width="22" height="11" rx="5.5" fill="#123A59"/>
+<path d="M75 57.5L84 66.5L75 75.5L66 66.5Z" fill="#FF7A45"/>
+</g>
+<g transform="translate(64 0) scale(.9)" fill="none" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#FFFFFF" d="M6 12V56H18C34 56 42 46 42 34C42 22 34 12 18 12Z M56 29V56 M68 29L80 56L92 29 M104 42H130C130 34 124 29 117 29C109 29 104 35 104 42.5C104 50 109 56 117 56C122 56 126 54 129 51"/>
+<path stroke="#6FD3DC" d="M146 56V12H161C171 12 176 18 176 25C176 32 171 38 161 38H146 M190 56V12L207 38L224 12V56"/>
+<path stroke="none" fill="#FF7A45" d="M56 8L63 15L56 22L49 15Z"/>
+</g>
+</svg>

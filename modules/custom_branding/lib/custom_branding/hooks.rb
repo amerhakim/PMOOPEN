@@ -6,5 +6,7 @@ module CustomBranding
   # EnterpriseToken.
   class Hooks < ::OpenProject::Hook::ViewListener
     render_on :view_layouts_base_html_meta, partial: "custom_branding/inline_css"
+    # the headline and schedule of the sign-in page
+    render_on :view_account_login_top, partial: "custom_branding/login_hero"
   end
 end

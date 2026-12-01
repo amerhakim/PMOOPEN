@@ -9,7 +9,7 @@ module VendorManagement
   # and payments respectively) -- ignored on import.
   class PurchaseOrderExport
     COLUMNS = ["PO Number", "PO Date", "Vendor", "Amount", "Currency", "Order Description",
-               "Delivery QDS", "Delivery to Customer", "Payment Status", "Total Paid", "Remaining in PO"].freeze
+               "Delivery to Company", "Delivery to Customer", "Payment Status", "Total Paid", "Remaining in PO"].freeze
 
     def initialize(project)
       @project = project

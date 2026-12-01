@@ -3,6 +3,15 @@ en:
   label_custom_branding: "Custom Branding"
 
   custom_branding:
+    login:
+      headline: "Go deeper"
+      headline_accent: "than status."
+      text: "Schedules, payments, purchase orders and risks in one place."
+      phases:
+        plan: "Plan"
+        procure: "Procure"
+        deliver: "Deliver"
+        hand_over: "Hand over"
     description: "Upload your company logo and choose interface colors. Changes apply immediately across the whole application, for every user."
     logo_legend: "Logo"
     logo_label: "Logo file"

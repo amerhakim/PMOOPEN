@@ -62,8 +62,8 @@ module VendorManagement
 
     def self.current
       first || create!(
-        header_text: "Qatar Datamation Systems W.L.L",
-        header_text_ar: "قطر لأنظمة الكمبيوتر ذ.م.م",
+        header_text: "Your company name",
+        header_text_ar: "",
         footer_text: ""
       )
     end

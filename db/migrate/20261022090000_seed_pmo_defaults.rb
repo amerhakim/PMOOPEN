@@ -10,8 +10,8 @@ class SeedPmoDefaults < ActiveRecord::Migration[8.1]
   PROJECT_ATTRIBUTES = [["Client", "list"], ["Account Manager", "string"], ["O&D", "string"]].freeze
 
   COMPANY_SETTINGS = {
-    "app_title" => "QDS PMO",
-    "welcome_title" => "Welcome to QDS PMO Application",
+    "app_title" => "DivePM",
+    "welcome_title" => "Welcome to DivePM",
     "costs_currency" => "QAR",
     "working_days" => [1, 2, 3, 4, 7], # Monday to Thursday and Sunday
     "available_languages" => %w[en ar],

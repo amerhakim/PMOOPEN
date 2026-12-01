@@ -4,11 +4,10 @@ class CustomBrandingController < ApplicationController
 
   UNGUARDED_ACTIONS = %i[logo login_asset].freeze
 
-  # The pictures and the font of the sign-in pages (see views/custom_branding/_login_theme). Only these
-  # names are served, from this module's own login_assets folder.
+  # The pictures of the sign-in pages (see views/custom_branding/_login_theme). Only these names are served, from
+  # this module's own login_assets folder.
   LOGIN_ASSETS = {
-    "hero.jpg" => "image/jpeg", "logo.png" => "image/png", "shape.png" => "image/png",
-    "rajdhani-600.woff2" => "font/woff2", "rajdhani-700.woff2" => "font/woff2"
+    "team.jpg" => "image/jpeg", "divepm-layers.svg" => "image/svg+xml", "divepm-logo.svg" => "image/svg+xml"
   }.freeze
 
   before_action :require_admin, except: UNGUARDED_ACTIONS

@@ -1,0 +1,19 @@
+<%# The headline of the sign-in page with a project schedule stepping down under it. Styled by _login_theme. %>
+<% phases = %w[plan procure deliver hand_over].map { |key| t("custom_branding.login.phases.#{key}") } %>
+<div class="dp-hero" dir="ltr">
+  <p class="dp-hero__title"><%= t("custom_branding.login.headline") %> <span><%= t("custom_branding.login.headline_accent") %></span></p>
+  <p class="dp-hero__text"><%= t("custom_branding.login.text") %></p>
+  <svg class="dp-hero__plan" viewBox="0 0 520 204" preserveAspectRatio="xMinYMin meet" role="img" aria-label="<%= phases.join(', ') %>">
+    <g fill="none" stroke="#9CC3D4" stroke-width="2"><path d="M140 20H160V58"/><path d="M255 68H275V106"/><path d="M380 116H400V154"/></g>
+    <rect x="0" y="10" width="140" height="20" rx="10" fill="#E3FAFB"/>
+    <rect x="115" y="58" width="140" height="20" rx="10" fill="#8BE0E7"/>
+    <rect x="230" y="106" width="150" height="20" rx="10" fill="#45BBCB"/>
+    <rect x="345" y="154" width="100" height="20" rx="10" fill="#2A90A8"/>
+    <path d="M476 148L492 164L476 180L460 164Z" fill="#FF7A45"/>
+    <text x="176" y="26"><%= phases[0] %></text>
+    <text x="291" y="74"><%= phases[1] %></text>
+    <text x="416" y="122"><%= phases[2] %></text>
+    <text x="345" y="198"><%= phases[3] %></text>
+  </svg>
+</div>
+<p class="dp-copyright" dir="ltr">&copy; <%= Time.current.year %> <%= Setting.app_title %></p>

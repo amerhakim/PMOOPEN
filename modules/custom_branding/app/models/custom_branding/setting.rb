@@ -14,9 +14,22 @@ module CustomBranding
 
     HEX_COLOR = /\A#[0-9A-Fa-f]{6}\z/
 
+    # DivePM's own colours, used wherever the administrator has not chosen another one.
+    DEFAULT_COLORS = {
+      "header_bg_color" => "#0B1F33",
+      "main_menu_bg_color" => "#123A59",
+      "main_menu_bg_selected_background" => "#17708F",
+      "accent_color" => "#17708F",
+      "primary_button_color" => "#17708F"
+    }.freeze
+
     validates(*COLOR_FIELDS.map(&:to_sym), format: { with: HEX_COLOR }, allow_blank: true)
 
     class << self
+      def effective_colors(setting)
+        COLOR_FIELDS.to_h { |field| [field, setting&.public_send(field).presence || DEFAULT_COLORS.fetch(field)] }
+      end
+
       def current
         order(created_at: :desc).first
       end
